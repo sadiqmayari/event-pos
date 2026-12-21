@@ -83,6 +83,14 @@ await expectErr('received invoice is locked', /ALREADY_RECEIVED/, () =>
   as(db, DESK, `select public.adjust_sale_discounts($1, $2::jsonb)`, [cash2.id, JSON.stringify([{ sale_item_id: c2items[0].id, reason_id: PR, value: 10, note: 'late' }])]))
 await expectErr('card-only invoice cannot be adjusted at the desk', /NOT_CASH/, () => as(db, DESK, `select public.adjust_sale_discounts($1, '[]'::jsonb)`, [card.id]))
 
+
+console.log('admin sales are already collected')
+const adminSale = await sell(ADMIN, { payment_method: 'cash', items: [{ product_id: mug.id, qty: 1 }] })
+const as1 = (await db.query(`select cash_received_at, cash_received_by_name from public.sales where id = $1`, [adminSale.id])).rows[0]
+check('admin cash sale is stamped received at creation', Boolean(as1.cash_received_at) && as1.cash_received_by_name === 'Ayesha Admin')
+b = await board(DESK)
+check('admin sale never waits on the board', !pend(adminSale.id) && b.received.some((x) => x.id === adminSale.id))
+
 console.log('voids and bundles')
 await one(ADMIN, `select public.void_sale($1, 'customer returned')`, [cash2.id])
 b = await board(DESK)
