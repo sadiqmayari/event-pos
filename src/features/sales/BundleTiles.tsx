@@ -1,3 +1,4 @@
+import { Package } from 'lucide-react'
 import { cx } from '../../components/ui'
 import { formatRs } from '../../lib/money'
 import type { Bundle } from '../../lib/types'
@@ -8,25 +9,31 @@ export interface BundleTile { bundle: Bundle; list: number; available: number; i
 export function BundleTiles({ tiles, onAdd }: { tiles: BundleTile[]; onAdd: (b: Bundle) => void }) {
   if (!tiles.length) return null
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2 p-3 pb-0">
+    <div className="grid grid-cols-1 gap-2.5 p-3 pb-0 min-[420px]:grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-3 sm:p-4 sm:pb-0">
       {tiles.map(({ bundle: b, list, available, inCart, contents }) => {
         const disabled = available <= 0
         return (
           <button key={b.id} type="button" onClick={() => onAdd(b)} disabled={disabled}
-            className={cx('relative flex min-h-28 flex-col justify-between rounded-2xl border-2 bg-amber-50 p-3 text-left shadow-sm transition active:scale-[0.97]',
-              inCart > 0 ? 'border-teal-600' : 'border-amber-300', disabled && 'cursor-not-allowed opacity-45')}>
-            {inCart > 0 && <span className="absolute -top-2 -right-2 grid size-8 place-items-center rounded-full bg-teal-600 text-sm font-bold text-white shadow">{inCart}</span>}
-            <span>
-              <span className="mr-1 rounded bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold text-amber-950">BUNDLE</span>
-              <span className="font-semibold leading-snug">{b.name}</span>
-              <span className="mt-1 line-clamp-2 block text-xs text-slate-600">{contents}</span>
-            </span>
-            <span className="mt-2 flex items-end justify-between gap-1">
-              <span>
-                <span className="text-lg font-bold tabular-nums">{formatRs(b.price)}</span>
-                {list > b.price && <span className="ml-1 text-xs text-emerald-700">save {formatRs(list - b.price)}</span>}
+            className={cx('relative flex min-h-34 flex-col gap-2 rounded-2xl border-2 bg-amber-50/70 p-3 text-left shadow-card transition-[transform,border-color] duration-100 active:scale-[0.97]',
+              inCart > 0 ? 'border-teal-600' : 'border-amber-200 hover:border-amber-300', disabled && 'cursor-not-allowed opacity-50 active:scale-100')}>
+            <span className="flex items-start justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-2 py-1 text-[11px] font-extrabold tracking-wide text-amber-950 uppercase">
+                <Package className="size-3.5" aria-hidden />Bundle
               </span>
-              <span className={cx('text-xs font-semibold', disabled ? 'text-rose-600' : 'text-slate-500')}>{disabled ? 'Out' : `${available} left`}</span>
+              {inCart > 0 && <span className="grid h-7 min-w-7 place-items-center rounded-full bg-teal-700 px-2 text-sm font-bold text-white tabular-nums">{inCart}</span>}
+            </span>
+            <span>
+              <span className="block text-[15px] leading-snug font-semibold text-ink">{b.name}</span>
+              <span className="mt-0.5 line-clamp-2 block text-xs text-slate-600">{contents}</span>
+            </span>
+            <span className="mt-auto flex items-center justify-between gap-1">
+              <span className="flex items-baseline gap-1.5">
+                <span className="text-[17px] font-extrabold tracking-tight tabular-nums">{formatRs(b.price)}</span>
+                {list > b.price && <span className="text-xs font-semibold text-emerald-700">save {formatRs(list - b.price)}</span>}
+              </span>
+              <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', disabled ? 'bg-rose-50 text-rose-700' : 'bg-white/80 text-slate-600')}>
+                {disabled ? 'Sold out' : `${available} left`}
+              </span>
             </span>
           </button>
         )

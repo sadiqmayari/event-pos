@@ -1,3 +1,4 @@
+import { Banknote, CircleCheck, CloudOff, CreditCard } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Button, cx, ErrorBox, Input, Modal, Spinner } from '../../components/ui'
 import { NumPad } from '../../components/NumPad'
@@ -129,8 +130,9 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
             <div className="grid grid-cols-3 gap-2">
               {(['cash', 'card', 'split'] as PaymentMethod[]).map((m) => (
                 <button key={m} type="button" onClick={() => { setMethod(m); setField(m === 'split' ? 'card' : 'received') }}
-                  className={cx('h-16 rounded-xl border-2 text-lg font-bold capitalize',
-                    method === m ? 'border-teal-700 bg-teal-700 text-white' : 'border-slate-200 bg-white text-slate-700')}>
+                  className={cx('flex h-16 items-center justify-center gap-2 rounded-2xl border-2 text-base font-bold capitalize transition-colors sm:text-lg',
+                    method === m ? 'border-teal-700 bg-teal-700 text-white shadow-md shadow-teal-700/20' : 'border-line bg-white text-slate-700 hover:border-slate-300')}>
+                  {m === 'cash' ? <Banknote className="size-5" aria-hidden /> : m === 'card' ? <CreditCard className="size-5" aria-hidden /> : null}
                   {m === 'split' ? 'Cash + Card' : m}
                 </button>
               ))}
@@ -147,14 +149,14 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
                 <div className="flex flex-wrap gap-2">
                   {quickCash(cashDue).map((v) => (
                     <button key={v} type="button" onClick={() => { setReceived(String(v)); setField('received') }}
-                      className="h-12 min-w-24 rounded-xl border border-slate-300 bg-white px-3 font-semibold active:bg-slate-200">
+                      className="h-12 min-w-24 rounded-full border border-line bg-white px-4 font-bold tabular-nums shadow-xs active:bg-slate-100">
                       {v === cashDue ? 'Exact' : formatRs(v)}
                     </button>
                   ))}
                 </div>
-                <div className={cx('rounded-2xl p-4 text-center', change > 0 ? 'bg-amber-100' : 'bg-slate-100')}>
-                  <div className="text-sm font-medium text-slate-600">Change to give</div>
-                  <div className="text-4xl font-black tabular-nums">{formatRs(change)}</div>
+                <div className={cx('rounded-2xl p-4 text-center', change > 0 ? 'bg-amber-50 ring-1 ring-amber-200' : 'bg-slate-50 ring-1 ring-line')}>
+                  <div className="text-sm font-semibold text-slate-600">Change to give</div>
+                  <div className="text-4xl font-extrabold tracking-tight tabular-nums">{formatRs(change)}</div>
                 </div>
               </>
             )}
@@ -174,7 +176,7 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
             <NumPad value={field === 'card' ? card : received} onChange={field === 'card' ? setCard : setReceived} />
           ) : (
             <div className="hidden rounded-2xl bg-slate-50 p-6 text-center text-slate-500 md:block">
-              <div className="text-5xl">💳</div>
+              <CreditCard className="mx-auto size-12 text-slate-400" aria-hidden />
               <p className="mt-2">Card amount</p>
               <p className="text-3xl font-bold text-slate-800">{formatRs(total)}</p>
             </div>
@@ -191,7 +193,7 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
 function AmountBox({ label, value, active, onClick }: { label: string; value: string; active: boolean; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick}
-      className={cx('flex w-full items-center justify-between rounded-xl border-2 bg-white px-4 py-3 text-left',
+      className={cx('flex w-full items-center justify-between rounded-2xl border-2 bg-white px-4 py-3 text-left',
         active ? 'border-teal-600 ring-4 ring-teal-600/15' : 'border-slate-200')}>
       <span className="text-sm font-medium text-slate-600">{label}</span>
       <span className="text-2xl font-bold tabular-nums">{value}</span>
@@ -261,15 +263,15 @@ function DoneView({ sale, onNext, print, onPrint }: { sale: Sale; onNext: () => 
       <div className="space-y-4 text-center">
         {sale.invoice_no ? (
           <>
-            <div className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-100 text-4xl text-emerald-700">✓</div>
+            <div className="mx-auto grid size-18 place-items-center rounded-full bg-emerald-50 ring-8 ring-emerald-50/60"><CircleCheck className="size-11 text-emerald-600" aria-hidden /></div>
             <div>
-              <div className="text-slate-500">Saved · Invoice</div>
-              <div className="text-3xl font-black">#{sale.invoice_no}</div>
+              <div className="text-sm font-semibold text-slate-500">Saved · Invoice</div>
+              <div className="text-4xl font-extrabold tracking-tight">#{sale.invoice_no}</div>
             </div>
           </>
         ) : (
           <div className="rounded-2xl bg-amber-50 p-4 text-amber-900">
-            <div className="text-3xl">📥</div>
+            <CloudOff className="mx-auto size-9" aria-hidden />
             <div className="font-bold">Saved on this device (offline)</div>
             <div className="text-2xl font-black">{sale.temp_no}</div>
             <div className="text-sm">It gets its invoice number automatically when the connection returns.</div>
@@ -282,9 +284,9 @@ function DoneView({ sale, onNext, print, onPrint }: { sale: Sale; onNext: () => 
           {sale.card_amount > 0 && <Info label="Card" value={formatRs(sale.card_amount)} />}
         </div>
         {sale.payment_method !== 'card' && (
-          <div className="rounded-2xl bg-amber-100 p-4">
-            <div className="text-sm font-medium text-amber-900">Give change</div>
-            <div className="text-5xl font-black tabular-nums">{formatRs(sale.change_due)}</div>
+          <div className="rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
+            <div className="text-sm font-semibold text-amber-900">Give change</div>
+            <div className="text-5xl font-extrabold tracking-tight tabular-nums">{formatRs(sale.change_due)}</div>
           </div>
         )}
         {print.state === 'printing' && <p className="text-sm text-slate-500">Printing receipt…</p>}
@@ -297,8 +299,8 @@ function DoneView({ sale, onNext, print, onPrint }: { sale: Sale; onNext: () => 
 
 function Info({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-slate-50 px-3 py-2">
-      <div className="text-xs text-slate-500">{label}</div>
+    <div className="rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-line">
+      <div className="text-xs font-medium text-slate-500">{label}</div>
       <div className="font-bold capitalize">{value}</div>
     </div>
   )

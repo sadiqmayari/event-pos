@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Button, cx, EmptyState, ErrorBox, Input, Spinner } from '../../components/ui'
+import { ChevronUp, Printer, Search, ShoppingCart, X } from 'lucide-react'
+import { Button, cx, EmptyState, ErrorBox, Input, Skeleton } from '../../components/ui'
+import { formatRs } from '../../lib/money'
 import { useToast } from '../../components/Toast'
 import { errorMessage } from '../../lib/errors'
 import { computeTotals } from '../../lib/pricing'
@@ -157,32 +159,60 @@ export function SalesPage() {
 
   if (error && !products.length) return <div className="p-6"><ErrorBox>Could not load products: {errorMessage(error)}</ErrorBox></div>
 
+  const counts = new Map<string, number>()
+  for (const p of products) if (p.active) counts.set(p.category, (counts.get(p.category) ?? 0) + 1)
+  const activeCount = products.filter((p) => p.active).length
+  const bundleCount = bundles.filter((b) => b.active).length
+  const categoryOf = (id: string) => productsById.get(id)?.category ?? null
+  const cart = (
+    <CartPanel totals={totals} maxQty={maxQty} categoryOf={categoryOf}
+      onEditLine={setEditing} onBillDiscount={() => setBillOpen(true)} onCharge={() => setPayOpen(true)}
+      onClose={cartOpenMobile ? () => setCartOpenMobile(false) : undefined} />
+  )
+
   return (
-    <div className="flex h-full min-h-0 flex-col lg:flex-row">
+    <div className="relative flex h-full min-h-0 flex-col lg:flex-row">
       {/* products */}
       <section className="flex min-h-0 flex-1 flex-col">
-        <div className="space-y-2 border-b border-slate-200 bg-slate-50 p-3">
+        <div className="space-y-3 border-b border-line bg-canvas/95 px-3 pt-3 pb-2.5 backdrop-blur sm:px-4">
           <MyCashDue />
           <div className="flex gap-2">
-            <Input ref={searchRef} type="search" autoFocus value={search} onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={onSearchKey} placeholder="Search name, or scan / type SKU and press Enter" className="h-14 flex-1 text-lg" />
-            <Button variant="secondary" className="h-14 shrink-0" busy={reprinting} onClick={reprintLast} title="Reprint the last receipt from this device">
-              Reprint last
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-slate-400" aria-hidden />
+              <Input ref={searchRef} type="search" autoFocus value={search} onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={onSearchKey} placeholder="Search or scan a code" aria-label="Search products or scan a barcode"
+                className="h-13 rounded-2xl pr-11 pl-12 text-[17px] shadow-card" />
+              {search && (
+                <button type="button" aria-label="Clear search" onClick={() => { setSearch(''); searchRef.current?.focus() }}
+                  className="absolute top-1/2 right-2 grid size-9 -translate-y-1/2 place-items-center rounded-full text-slate-400 hover:bg-slate-100"><X className="size-4.5" /></button>
+              )}
+            </div>
+            <Button variant="secondary" className="h-13 shrink-0 rounded-2xl px-3.5 shadow-card sm:px-4" busy={reprinting} onClick={reprintLast}
+              title="Reprint the last receipt from this device" aria-label="Reprint last receipt" icon={<Printer className="size-5" />}>
+              <span className="hidden sm:inline">Reprint last</span>
             </Button>
           </div>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {['', ...(bundles.some((b) => b.active) ? [BUNDLES] : []), ...categories].map((c) => (
-              <button key={c || 'all'} type="button" onClick={() => setCategory(c)}
-                className={cx('h-11 shrink-0 rounded-full px-4 font-semibold whitespace-nowrap',
-                  category === c ? 'bg-slate-900 text-white' : c === BUNDLES ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300' : 'bg-white text-slate-700 ring-1 ring-slate-200')}>
-                {c === BUNDLES ? 'Bundles' : c || 'All'}
-              </button>
-            ))}
+          <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 sm:-mx-4 sm:px-4">
+            {['', ...(bundleCount ? [BUNDLES] : []), ...categories].map((c) => {
+              const n = c === '' ? activeCount : c === BUNDLES ? bundleCount : counts.get(c) ?? 0
+              return (
+                <button key={c || 'all'} type="button" onClick={() => setCategory(c)} aria-pressed={category === c}
+                  className={cx('h-10 shrink-0 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors',
+                    category === c ? 'bg-ink text-white'
+                      : c === BUNDLES ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-300'
+                      : 'bg-white text-slate-700 ring-1 ring-line hover:ring-slate-300')}>
+                  {c === BUNDLES ? 'Bundles' : c || 'All'} <span className={cx('ml-0.5 tabular-nums', category === c ? 'text-white/70' : 'text-slate-400')}>{n}</span>
+                </button>
+              )
+            })}
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          {isLoading ? <div className="grid place-items-center p-10 text-teal-700"><Spinner className="size-10" /></div>
-            : products.length === 0 ? <div className="p-6"><EmptyState title="No products yet">Add products on the Stock page.</EmptyState></div>
+        <div className="min-h-0 flex-1 overflow-y-auto pb-24 lg:pb-4">
+          {isLoading ? (
+            <div className="grid grid-cols-2 gap-2.5 p-3 sm:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] sm:gap-3 sm:p-4">
+              {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-34 rounded-2xl" />)}
+            </div>
+          ) : products.length === 0 ? <div className="p-6"><EmptyState title="No products yet">Add products on the Stock page.</EmptyState></div>
             : <>
               <BundleTiles tiles={bundleTiles} onAdd={addBundle_} />
               <ProductGrid products={visible} inCart={usage} onAdd={addProduct} />
@@ -190,24 +220,36 @@ export function SalesPage() {
         </div>
       </section>
 
-      {/* cart: side panel on tablet landscape / laptop, bottom sheet on narrow screens */}
-      <aside className={cx(
-        'min-h-0 border-slate-200 lg:flex lg:w-100 lg:border-l xl:w-110',
-        cartOpenMobile ? 'fixed inset-0 top-16 z-30 flex' : 'hidden',
-      )}>
-        <div className="flex w-full flex-col">
-          <button type="button" className="h-11 bg-slate-100 font-semibold lg:hidden" onClick={() => setCartOpenMobile(false)}>▼ Back to products</button>
-          <div className="min-h-0 flex-1">
-            <CartPanel totals={totals} maxQty={maxQty}
-              onEditLine={setEditing} onBillDiscount={() => setBillOpen(true)} onCharge={() => setPayOpen(true)} />
+      {/* cart: side panel on tablet landscape / laptop */}
+      <aside className="hidden min-h-0 p-3 pl-0 lg:flex lg:w-100 xl:w-110">
+        <div className="flex w-full overflow-hidden rounded-3xl border border-line bg-white shadow-card">{cart}</div>
+      </aside>
+
+      {/* phones: floating summary bar, opens the cart as a bottom sheet */}
+      {!cartOpenMobile && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 px-3 lg:hidden">
+          <button type="button" onClick={() => setCartOpenMobile(true)}
+            className="pointer-events-auto flex h-16 w-full items-center justify-between rounded-2xl bg-teal-700 pr-2 pl-4 text-white shadow-xl shadow-teal-900/25 active:scale-[0.99]">
+            <span className="flex items-center gap-3">
+              <span className="relative"><ShoppingCart className="size-6" aria-hidden />
+                {totals.itemsCount > 0 && <span className="absolute -top-2 -right-2.5 grid h-5 min-w-5 place-items-center rounded-full bg-white px-1 text-[11px] font-extrabold text-teal-800">{totals.itemsCount}</span>}
+              </span>
+              <span className="text-left leading-tight">
+                <span className="block text-xs font-semibold text-white/80">{totals.itemsCount ? 'Tap to review' : 'Cart is empty'}</span>
+                <span className="block text-lg font-extrabold tabular-nums">{formatRs(totals.total)}</span>
+              </span>
+            </span>
+            <span className="flex h-12 items-center gap-1 rounded-xl bg-white px-4 text-base font-extrabold text-teal-800">Charge<ChevronUp className="size-4.5" aria-hidden /></span>
+          </button>
+        </div>
+      )}
+      {cartOpenMobile && (
+        <div className="fixed inset-0 z-40 flex animate-fade-in flex-col bg-slate-900/50 lg:hidden" onMouseDown={(e) => { if (e.target === e.currentTarget) setCartOpenMobile(false) }}>
+          <div className="mt-auto flex h-[88dvh] animate-sheet-up flex-col overflow-hidden rounded-t-3xl bg-white shadow-pop">
+            <div className="flex justify-center pt-2.5" aria-hidden><span className="h-1.5 w-10 rounded-full bg-slate-300" /></div>
+            <div className="min-h-0 flex-1">{cart}</div>
           </div>
         </div>
-      </aside>
-      {!cartOpenMobile && (
-        <button type="button" onClick={() => setCartOpenMobile(true)}
-          className="flex h-16 items-center justify-between bg-teal-700 px-5 text-lg font-bold text-white lg:hidden">
-          <span>Cart · {totals.itemsCount}</span><span>Rs {totals.total.toLocaleString('en-US')} ▲</span>
-        </button>
       )}
 
       <LineEditDialog productId={editing} maxQty={editing ? maxQty.get(editing) ?? 0 : 0} onClose={() => setEditing(null)} />

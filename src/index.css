@@ -1,14 +1,38 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --color-canvas: #f6f7f9;
+  --color-line: #e4e7ec;
+  --color-ink: #101828;
+  --color-muted: #475467;
+  --shadow-card: 0 1px 3px rgb(16 24 40 / 0.08), 0 1px 2px rgb(16 24 40 / 0.04);
+  --shadow-pop: 0 12px 32px rgb(16 24 40 / 0.18);
+  --animate-sheet-up: sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade-in: fade-in 0.15s ease-out;
+  --animate-toast-in: toast-in 0.2s ease-out;
+}
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0.6; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes toast-in { from { transform: translateY(8px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation; /* no double-tap zoom delay on tablets */
   }
   body {
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+    font-family: var(--font-sans);
+    background: var(--color-canvas);
+    color: var(--color-ink);
     overscroll-behavior-y: none;
+    -webkit-font-smoothing: antialiased;
   }
+  /* money and counts line up */
+  .tabular-nums, [data-num] { font-variant-numeric: tabular-nums; }
   code {
     @apply rounded bg-slate-100 px-1 py-0.5 text-sm;
   }
@@ -33,3 +57,8 @@
 .chip-pending { animation: pend-pulse 1.4s ease-in-out infinite; }
 .chip-late { animation: late-pulse 1s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .chip-pending, .chip-late { animation: none; } }
+
+/* ---------- layout helpers ---------- */
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

@@ -35,7 +35,7 @@ export default defineConfig({
       },
       workbox: {
         // The whole app shell is precached, so the till opens even with no / poor wifi.
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}', '**/inter-latin-wght-normal-*.woff2'],
         navigateFallback: `${base}index.html`,
         cleanupOutdatedCaches: true,
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,

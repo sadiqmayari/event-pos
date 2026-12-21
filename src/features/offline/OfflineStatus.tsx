@@ -28,7 +28,7 @@ export function OfflineBanner() {
   const online = useIsOnline()
   if (online) return null
   return (
-    <div className="bg-rose-600 px-4 py-1 text-center text-sm font-semibold text-white">
+    <div className="bg-rose-600 px-4 py-1.5 text-center text-sm font-semibold text-white">
       Offline — sales are saved on this device and will sync automatically when the connection returns.
     </div>
   )
@@ -46,9 +46,11 @@ export function OfflineStatus() {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-1" title="Connection & offline sales">
-        {online ? <Badge tone="green">● Online</Badge> : <Badge tone="red">● Offline</Badge>}
-        {pending > 0 && <Badge tone="amber">{pending} to sync</Badge>}
-        {failed > 0 && <Badge tone="red" className="animate-pulse">{failed} need attention</Badge>}
+        {online
+          ? <Badge tone="green" className="h-7"><span className="size-2 rounded-full bg-emerald-500" /><span className="hidden sm:inline">Online</span></Badge>
+          : <Badge tone="red" className="h-7"><span className="size-2 rounded-full bg-rose-500" />Offline</Badge>}
+        {pending > 0 && <Badge tone="amber" className="h-7">{pending}<span className="hidden sm:inline"> to sync</span></Badge>}
+        {failed > 0 && <Badge tone="red" className="h-7 animate-pulse">{failed}<span className="hidden sm:inline"> need attention</span></Badge>}
       </button>
       <OutboxDialog open={open} onClose={() => setOpen(false)} />
     </>

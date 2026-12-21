@@ -1,3 +1,4 @@
+import { Printer } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/AuthProvider'
@@ -17,7 +18,7 @@ export function StationBadge() {
   if (!stationEnabled || !isAdmin) return null
   return (
     <Link to="/settings" title={lastError ?? 'This device prints receipts for other devices'}>
-      <Badge tone={lastError ? 'red' : 'teal'}>🖨 {myStationName}{lastError ? ' · error' : ''}</Badge>
+      <Badge tone={lastError ? 'red' : 'teal'} className="h-7"><Printer className="size-3.5" aria-hidden /><span className="hidden max-w-40 truncate sm:inline">{myStationName}</span>{lastError ? ' · error' : ''}</Badge>
     </Link>
   )
 }

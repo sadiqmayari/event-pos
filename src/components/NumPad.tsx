@@ -20,12 +20,13 @@ export function NumPad({ value, onChange, maxLength = 9, className }: {
     <div className={cx('grid grid-cols-3 gap-2', className)}>
       {KEYS.map((k) => (
         <button key={k} type="button" onClick={() => press(k)}
-          className="h-14 rounded-xl border border-slate-200 bg-white text-2xl font-semibold text-slate-800 active:bg-slate-200">
+          aria-label={k === '⌫' ? 'Delete' : undefined}
+          className="h-15 rounded-2xl border border-line bg-white text-2xl font-semibold text-ink shadow-xs transition-transform active:scale-95 active:bg-slate-100">
           {k}
         </button>
       ))}
       <button type="button" onClick={() => press('C')}
-        className="col-span-3 h-11 rounded-xl border border-slate-200 bg-slate-50 text-base font-semibold text-slate-600 active:bg-slate-200">
+        className="col-span-3 h-11 rounded-2xl bg-slate-100 text-base font-semibold text-slate-600 active:bg-slate-200">
         Clear
       </button>
     </div>
