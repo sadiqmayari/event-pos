@@ -19,16 +19,16 @@ export function EventsPage() {
   const past = (all.data ?? []).filter((e) => e.status === 'closed')
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-4">
+    <div className="mx-auto max-w-5xl space-y-6 p-3 sm:p-6">
       <div>
-        <h1 className="text-2xl font-bold">Events</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight">Events</h1>
         <p className="text-slate-600">Each event keeps its own products, stock, sales, invoice numbers and cash. Only one event can be open; close it before starting the next.</p>
       </div>
       {isLoading ? <Spinner /> : current ? <CurrentEvent event={current} /> : <StartEvent pastEvents={past} />}
       <section className="space-y-2">
         <h2 className="text-lg font-bold">Past events</h2>
         {past.length === 0 ? <p className="text-slate-500">No closed events yet.</p> : (
-          <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+          <ul className="divide-y divide-slate-100 rounded-2xl border border-line bg-white shadow-card">
             {past.map((e) => <PastEventRow key={e.id} event={e} />)}
           </ul>
         )}
@@ -177,7 +177,7 @@ function StartEvent({ pastEvents }: { pastEvents: EventRow[] }) {
   }
 
   return (
-    <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
+    <section className="space-y-4 rounded-2xl border border-line bg-white shadow-card p-5">
       <div className="flex items-center gap-2"><h2 className="mr-auto text-xl font-bold">Start a new event</h2><Badge tone="amber">No event open — selling is off</Badge></div>
       {error && <ErrorBox>{error}</ErrorBox>}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -43,7 +43,7 @@ export function DiscountsReport({ days, eventId }: { days: string[]; eventId: st
   }
 
   return (
-    <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+    <section className="space-y-3 rounded-2xl border border-line bg-white shadow-card p-5">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-lg font-bold">Discounts by reason</h2>
         {q.isFetching && <Spinner className="size-5 text-teal-700" />}
@@ -70,7 +70,7 @@ export function DiscountsReport({ days, eventId }: { days: string[]; eventId: st
           </div>
           <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className="w-full min-w-[720px] text-sm">
-              <thead className="bg-slate-50 text-left text-slate-600">
+              <thead className="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
                 <tr><th className="px-3 py-2">When</th><th className="px-3 py-2">Invoice</th><th className="px-3 py-2">Cashier</th><th className="px-3 py-2">Reason</th><th className="px-3 py-2">On</th><th className="px-3 py-2 text-right">Amount</th><th className="px-3 py-2">Note</th></tr>
               </thead>
               <tbody>

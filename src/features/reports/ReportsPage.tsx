@@ -60,10 +60,10 @@ export function ReportsPage() {
   const sel = selected === 'all' ? totals : rows.find((r) => r.day === selected)
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4">
+    <div className="mx-auto max-w-7xl space-y-6 p-3 sm:p-6">
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto">
-          <h1 className="text-2xl font-bold">Reports{event ? ` · ${event.name}` : ''}</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight">Reports{event ? ` · ${event.name}` : ''}</h1>
           <p className="text-sm text-slate-500">
             {formatDayKey(from)} – {formatDayKey(to)} · times in {userTimeZone}
             {event && !event.start_date && ' · set the event start date on the Events page'}
@@ -78,9 +78,9 @@ export function ReportsPage() {
       {summary.error && <ErrorBox>{errorMessage(summary.error)}</ErrorBox>}
 
       {/* per-day table */}
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-card">
         <table className="w-full min-w-[860px] text-right">
-          <thead className="bg-slate-50 text-sm text-slate-600">
+          <thead className="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
             <tr>
               <th className="px-4 py-3 text-left">Day</th><th className="px-4 py-3">Invoices</th><th className="px-4 py-3">Items</th>
               <th className="px-4 py-3">Gross</th><th className="px-4 py-3">Discounts</th><th className="px-4 py-3">Net sales</th>
@@ -113,7 +113,7 @@ export function ReportsPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* selected day */}
-        <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+        <section className="space-y-3 rounded-2xl border border-line bg-white shadow-card p-5">
           <div className="flex items-center gap-2">
             <h2 className="mr-auto text-lg font-bold">{selected === 'all' ? 'Whole event' : formatDayKey(selected)}</h2>
             <Select className="w-auto" value={selected} onChange={(e) => setSelected(e.target.value)}>
@@ -212,7 +212,7 @@ function CashReconciliation({ days, defaultDay, eventId, readOnly }: { days: str
   }
 
   return (
-    <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+    <section className="space-y-3 rounded-2xl border border-line bg-white shadow-card p-5">
       <div className="flex items-center gap-2">
         <h2 className="mr-auto text-lg font-bold">End-of-day cash count</h2>
         <Select className="w-auto" value={day} onChange={(e) => setDay(e.target.value)}>
@@ -271,7 +271,7 @@ function ExportsSection({ from, to, eventId, eventName }: { from: string; to: st
     } catch (err) { toast(errorMessage(err), 'error') } finally { setBusy(null) }
   }
   return (
-    <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+    <section className="space-y-3 rounded-2xl border border-line bg-white shadow-card p-5">
       <h2 className="text-lg font-bold">Export & backup</h2>
       <p className="text-sm text-slate-600">CSV files open in Excel / Google Sheets. Sales exports cover {formatDayKey(from)} – {formatDayKey(to)}.</p>
       <div className="flex flex-wrap gap-2">

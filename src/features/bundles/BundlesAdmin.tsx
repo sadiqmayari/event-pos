@@ -30,9 +30,9 @@ export function BundlesAdmin() {
         : bundles.length === 0 ? (
           <EmptyState title="No bundles yet">Create one, e.g. A + B + C (Rs 6,000) sold together for Rs 5,000.</EmptyState>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+          <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-card">
             <table className="w-full min-w-[720px]">
-              <thead className="bg-slate-50 text-left text-sm text-slate-600">
+              <thead className="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
                 <tr>
                   <th className="px-4 py-3">Bundle</th>
                   <th className="px-4 py-3">Items</th>

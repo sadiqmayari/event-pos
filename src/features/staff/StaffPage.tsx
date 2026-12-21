@@ -34,17 +34,17 @@ export function StaffPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-4">
+    <div className="mx-auto max-w-5xl space-y-4 p-3 sm:p-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-2xl font-bold">Staff</h1>
+        <h1 className="mr-auto text-2xl font-extrabold tracking-tight">Staff</h1>
         <Button onClick={() => setAdding(true)}>+ Add staff member</Button>
       </div>
       <p className="text-sm text-slate-600">Each person logs in with their own email and password. Deactivate someone to stop them logging in; their sales stay in the records.</p>
       {error && <ErrorBox>{error}</ErrorBox>}
       {staff.isLoading ? <Spinner /> : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-card">
           <table className="w-full min-w-[760px]">
-            <thead className="bg-slate-50 text-left text-sm text-slate-600">
+            <thead className="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
               <tr><th className="px-4 py-3">Name (printed on receipts)</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Role</th><th className="px-4 py-3">Permissions</th><th className="px-4 py-3">Status</th></tr>
             </thead>
             <tbody>

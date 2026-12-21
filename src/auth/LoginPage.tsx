@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router'
 import { useAuth } from './AuthProvider'
+import { Eye, EyeOff, Lock, Mail } from 'lucide-react'
 import { Button, ErrorBox, Field, Input } from '../components/ui'
 
 export function LoginPage() {
@@ -9,6 +10,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [show, setShow] = useState(false)
 
   if (session) return <Navigate to="/" replace />
 
@@ -20,19 +22,25 @@ export function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-dvh place-items-center bg-gradient-to-br from-teal-700 to-slate-900 p-4">
-      <form onSubmit={onSubmit} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow-2xl">
+    <div className="grid min-h-dvh place-items-center bg-[radial-gradient(ellipse_at_top,var(--color-teal-50),var(--color-canvas)_60%)] p-4">
+      <form onSubmit={onSubmit} className="w-full max-w-sm space-y-4 rounded-3xl border border-line bg-white p-6 shadow-pop sm:p-8">
         <div className="text-center">
-          <div className="mx-auto mb-2 grid size-14 place-items-center rounded-2xl bg-teal-700 text-xl font-bold text-white">Rs</div>
-          <h1 className="text-2xl font-bold">Event POS</h1>
-          <p className="text-slate-500">Staff login</p>
+          <div className="mx-auto mb-2 grid size-14 place-items-center rounded-2xl bg-teal-600 text-xl font-extrabold text-white shadow-card">Rs</div>
+          <h1 className="text-2xl font-extrabold tracking-tight">Event POS</h1>
+          <p className="text-muted">Log in to start selling</p>
         </div>
         {error && <ErrorBox>{error}</ErrorBox>}
         <Field label="Email">
-          <Input type="email" autoComplete="username" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Input icon={<Mail className="size-4" />} type="email" autoComplete="username" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
         <Field label="Password">
-          <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <div className="relative">
+            <Input icon={<Lock className="size-4" />} type={show ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="pr-11" />
+            <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Hide password' : 'Show password'}
+              className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-xl text-slate-400 hover:text-slate-700">
+              {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+            </button>
+          </div>
         </Field>
         <Button type="submit" size="lg" className="w-full" busy={busy}>Log in</Button>
         <p className="text-center text-xs text-slate-500">Accounts are created by the admin. Ask them if you can't log in.</p>

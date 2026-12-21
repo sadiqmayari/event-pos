@@ -105,7 +105,7 @@ export function CollectPage() {
           ))}
         </div>
         <form onSubmit={onFind} className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
-          <label htmlFor="find-inv" className="text-sm text-slate-600">Invoice #</label>
+          <label htmlFor="find-inv" className="hidden text-sm text-slate-600 sm:inline">Invoice #</label>
           <Input id="find-inv" inputMode="numeric" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Type number" className="w-full text-lg font-bold sm:w-40" />
           <Button type="submit" variant="secondary">Find</Button>
         </form>
@@ -190,7 +190,7 @@ export function CollectPage() {
           {receivedToday.length === 0 ? <EmptyState title="Nothing received yet today" /> : (
             <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-card">
               <table className="w-full min-w-[720px]">
-                <thead className="bg-slate-50 text-left text-sm text-slate-600">
+                <thead className="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
                   <tr><th className="px-4 py-3">Invoice</th><th className="px-4 py-3">Cashier</th><th className="px-4 py-3">Sold</th><th className="px-4 py-3">Received</th><th className="px-4 py-3">By</th><th className="px-4 py-3 text-right">Cash</th><th className="px-4 py-3" /></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">

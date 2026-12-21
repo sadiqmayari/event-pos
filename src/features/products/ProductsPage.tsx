@@ -70,9 +70,9 @@ export function ProductsPage() {
   )
 
   if (view === 'bundles') return (
-    <div className="mx-auto max-w-7xl space-y-4 p-4">
+    <div className="mx-auto max-w-7xl space-y-4 p-3 sm:p-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-2xl font-bold">Bundles</h1>
+        <h1 className="mr-auto text-2xl font-extrabold tracking-tight">Bundles</h1>
         {tabs}
       </div>
       <BundlesAdmin />
@@ -80,9 +80,9 @@ export function ProductsPage() {
   )
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 p-4">
+    <div className="mx-auto max-w-7xl space-y-4 p-3 sm:p-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-2xl font-bold">Products & stock</h1>
+        <h1 className="mr-auto text-2xl font-extrabold tracking-tight">Products & stock</h1>
         {tabs}
         <Button variant="secondary" onClick={exportStock} disabled={!products.length}>Export CSV</Button>
         {isAdmin && <>
@@ -122,9 +122,9 @@ export function ProductsPage() {
             {!products.length && isAdmin && 'Add products one by one, import a CSV file, or use Copy from past event.'}
           </EmptyState>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+          <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-card">
             <table className="w-full min-w-[720px]">
-              <thead className="bg-slate-50 text-left text-sm text-slate-600">
+              <thead className="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
                 <tr>
                   <th className="px-4 py-3">Product</th>
                   <th className="px-4 py-3">Category</th>

@@ -67,7 +67,7 @@ export function CashierCashup({ days, eventId, readOnly }: { days: string[]; eve
   }
 
   return (
-    <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+    <section className="space-y-3 rounded-2xl border border-line bg-white shadow-card p-5">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-lg font-bold">Cash by cashier</h2>
         {summary.isFetching && <Spinner className="size-5 text-teal-700" />}
@@ -83,7 +83,7 @@ export function CashierCashup({ days, eventId, readOnly }: { days: string[]; eve
       {summary.error && <ErrorBox>{errorMessage(summary.error)}</ErrorBox>}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[860px] text-right text-sm">
-          <thead className="bg-slate-50 text-slate-600">
+          <thead className="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
             <tr>
               <th className="px-3 py-2 text-left">Cashier</th><th className="px-3 py-2">Invoices</th><th className="px-3 py-2">Sales</th>
               <th className="px-3 py-2">Card</th><th className="px-3 py-2">Cash sales</th><th className="px-3 py-2">Float given</th>
