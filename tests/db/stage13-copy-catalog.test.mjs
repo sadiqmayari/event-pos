@@ -11,6 +11,7 @@ await one(ADMIN, `insert into public.bundle_items (bundle_id, product_id, qty) v
 const n1 = (await db.query(`select count(*)::int n from public.products where event_id = $1`, [E1])).rows[0].n
 
 console.log('copy products from a past event into the open one')
+await one(ADMIN, `select public.settle_event_stock($1)`, [E1])
 await one(ADMIN, `select public.close_event($1)`, [E1])
 await expectErr('no open event: nothing to copy into', /NO_OPEN_EVENT|EVENT/, () => as(db, ADMIN, `select public.copy_catalog_from($1)`, [E1]))
 const E2 = (await one(ADMIN, `select (public.open_event('Fresh', current_date, 2, 0, null)).id as id`))[0].id

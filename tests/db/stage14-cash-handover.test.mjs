@@ -110,6 +110,7 @@ check('but a bill discount on a bundle sale works (2000 → 1800)', bb.total ===
 
 console.log('closed event')
 const E1 = (await db.query(`select public.current_event_id() as id`)).rows[0].id
+await one(ADMIN, `select public.settle_event_stock($1)`, [E1])
 await one(ADMIN, `select public.close_event($1)`, [E1])
 await expectErr('nothing can be marked once the event is closed', /NO_OPEN_EVENT|EVENT/, () => as(db, DESK, `select public.mark_cash_received($1)`, [[bs.id]]))
 await expectErr('nor adjusted', /EVENT_CLOSED/, () => as(db, DESK, `select public.adjust_sale_discounts($1, '[]'::jsonb)`, [bs.id]))

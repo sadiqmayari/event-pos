@@ -40,7 +40,8 @@ export interface Product {
   updated_at: string
 }
 
-export type StockMovementType = 'initial' | 'import' | 'adjustment' | 'sale' | 'void'
+export type StockMovementType = 'initial' | 'import' | 'adjustment' | 'sale' | 'void' | 'closing'
+export type ClosingCategory = 'trial' | 'damaged' | 'gift' | 'missing' | 'returned'
 
 export interface StockMovement {
   id: number
@@ -52,6 +53,7 @@ export interface StockMovement {
   sale_id: string | null
   user_id: string | null
   created_at: string
+  closing_category?: ClosingCategory | null
 }
 
 export interface Settings {

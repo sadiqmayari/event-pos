@@ -25,7 +25,10 @@ await expectErr('cashier cannot close an event', /NOT_AUTHORIZED/, () => as(db, 
 console.log('closing')
 const checks = (await one(ADMIN, `select public.close_event_checks($1) as c`, [E1]))[0].c
 check('checks list cashier cash still to collect', checks.cash_outstanding.length === 1 && Number(checks.cash_outstanding[0].outstanding) === 1100, JSON.stringify(checks))
+await expectErr('cannot close while stock is left', /STOCK_NOT_SETTLED/, () => as(db, ADMIN, `select public.close_event($1)`, [E1]))
+await one(ADMIN, `select public.settle_event_stock($1, $2::jsonb)`, [E1, JSON.stringify([{ product_id: mug1.id, trial: 2, missing: 1 }])])
 const closed = (await one(ADMIN, `select * from public.close_event($1)`, [E1]))[0]
+check('close summary records the closing stock', closed.close_summary.closing_stock.trial === 2 && closed.close_summary.closing_stock.missing === 1, JSON.stringify(closed.close_summary.closing_stock))
 check('event closed with a summary', closed.status === 'closed' && Number(closed.close_summary.total) === 1100 && closed.close_summary.invoices === 2)
 await expectErr('no sales once closed', /NO_OPEN_EVENT/, () => sell(CASHIER, mug1.id))
 await expectErr('no stock changes in a closed event', /EVENT_CLOSED/, () => as(db, ADMIN, `select public.adjust_stock($1, 'x', 5)`, [mug1.id]))
@@ -34,9 +37,9 @@ const upd = await one(ADMIN, `update public.products set price = 1 where id = $1
 check('closed event products cannot be edited', upd.length === 0)
 check('cashier no longer sees closed event products', (await one(CASHIER, `select id from public.products`)).length === 0)
 
-console.log('offline sale made before closing still syncs')
-const late = await sell(CASHIER, mug1.id, { offline: true, event_id: E1, client_created_at: new Date(Date.now() - 3600_000).toISOString(), unit_price: 550 })
-check('accepted into the closed event as invoice #3', late.event_id === E1 && late.invoice_no === 3)
+console.log('offline sale made before closing, synced after the stock count')
+await expectErr('is refused: the counted stock is already 0 (sync all tills before counting)', /INSUFFICIENT_STOCK/, () =>
+  sell(CASHIER, mug1.id, { offline: true, event_id: E1, client_created_at: new Date(Date.now() - 3600_000).toISOString(), unit_price: 550 }))
 await expectErr('but one made after closing is refused', /EVENT_CLOSED/, () =>
   sell(CASHIER, mug1.id, { offline: true, event_id: E1, client_created_at: new Date(Date.now() + 60_000).toISOString(), unit_price: 550 }))
 
@@ -53,12 +56,12 @@ await as(db, ADMIN, `select public.adjust_stock($1, 'Delivery', 10)`, [mug2.id])
 const t1 = await sell(CASHIER, mug2.id)
 check('invoices restart at #1 in the new event', t1.event_id === E2 && t1.invoice_no === 1)
 await expectErr('cannot sell an old event\'s product in the new event', /PRODUCT_NOT_FOUND/, () => sell(CASHIER, mug1.id))
-check('old event stock untouched by new event', (await db.query(`select stock_qty from public.products where id = $1`, [mug1.id])).rows[0].stock_qty === 67)
+check('old event stock untouched by new event (0 after the count)', (await db.query(`select stock_qty from public.products where id = $1`, [mug1.id])).rows[0].stock_qty === 0)
 
 const today = (await db.query(`select current_date::text d`)).rows[0].d
 const d1 = (await one(ADMIN, `select * from public.daily_summary($1::date, $1::date, 'UTC', $2)`, [today, E1]))[0]
 const d2 = (await one(ADMIN, `select * from public.daily_summary($1::date, $1::date, 'UTC')`, [today]))[0]
-check('reports are per event (old 3 invoices, new 1)', d1.invoices === 3 && d2.invoices === 1, JSON.stringify([d1, d2]))
+check('reports are per event (old 2 invoices, new 1)', d1.invoices === 2 && d2.invoices === 1, JSON.stringify([d1, d2]))
 const exp = (await one(ADMIN, `select public.expected_cash($1::date, 'UTC') as e`, [today]))[0].e
 check('opening float comes from the event', Number(exp.opening_float) === 5000)
 await expectErr('only the open event can be edited', /EVENT_CLOSED/, () =>

@@ -45,6 +45,7 @@ console.log('void + new event')
 await one(ADMIN, `select public.void_sale($1, 'returned')`, [s.id])
 check('void restores bundle component stock (mug back to 70)', (await prod('HOM-003')).stock_qty === 70)
 const E1 = bundle.event_id
+await one(ADMIN, `select public.settle_event_stock($1)`, [E1])
 await one(ADMIN, `select public.close_event($1)`, [E1])
 const E2 = (await one(ADMIN, `select (public.open_event('Next', current_date, 2, 0, $1)).id as id`, [E1]))[0].id
 const nb = (await db.query(`select b.*, (select count(*)::int from public.bundle_items bi join public.products p on p.id = bi.product_id where bi.bundle_id = b.id and p.event_id = $1) as items from public.bundles b where b.event_id = $1`, [E2])).rows
