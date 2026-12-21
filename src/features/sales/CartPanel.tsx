@@ -49,7 +49,13 @@ export function CartPanel({ totals, maxQty, onEditLine, onBillDiscount, onCharge
                       {l.bundle && <span className="mr-1 rounded bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold text-amber-950">BUNDLE</span>}
                       {l.name}
                     </div>
-                    {l.bundle && <div className="truncate text-xs text-slate-500">{l.bundle.components.map((c) => `${c.qty * l.qty}× ${c.name}`).join(', ')}</div>}
+                    {l.bundle && (
+                      <ul className="my-1 space-y-0.5 border-l-2 border-amber-300 pl-2 text-sm text-slate-600">
+                        {l.bundle.components.map((c) => (
+                          <li key={c.product_id}><span className="font-semibold tabular-nums">{c.qty * l.qty}×</span> {c.name}</li>
+                        ))}
+                      </ul>
+                    )}
                     <div className="text-sm text-slate-500">
                       {formatRs(l.unit_price)} × {l.qty}
                       {l.discount?.value ? <Badge tone="teal" className="ml-2">{describeDiscount(l.discount)}</Badge> : null}
