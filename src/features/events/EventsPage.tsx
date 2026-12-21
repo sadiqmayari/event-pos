@@ -130,7 +130,7 @@ function CloseEventDialog({ event, onClose }: { event: EventRow; onClose: () => 
         <Button variant="danger" busy={busy} disabled={confirmText.trim().toUpperCase() !== 'CLOSE' || !c || !stockKnown || stockLeft > 0} onClick={() => void close()}>Close event for good</Button>
       </>}>
       <div className="space-y-4">
-        <p>After closing, nobody can sell, void, change stock or record cash in this event. Its reports and history stay available. Sales made offline <b>before</b> closing will still sync into it.</p>
+        <p>After closing, nobody can sell, void, change stock or record cash in this event. Its reports and history stay available. Make sure every till has synced <b>before</b> the closing stock count: an offline sale that arrives after the count is refused, because the stock is already 0.</p>
         {checks.isLoading ? <Spinner /> : checks.error ? <ErrorBox>{errorMessage(checks.error)}</ErrorBox> : c && (
           <ul className="space-y-2">
             <li className="rounded-xl bg-slate-50 px-4 py-2">{num(c.invoices)} invoices · {formatRs(num(c.total))} sales</li>
