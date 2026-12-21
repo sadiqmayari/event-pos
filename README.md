@@ -33,6 +33,7 @@ A point-of-sale PWA for a 4-day sales event. React + Vite + TypeScript + Tailwin
    13. `supabase/migrations/013_copy_catalog.sql`
    14. `supabase/migrations/014_cash_handover.sql`
    15. `supabase/migrations/015_admin_sales_collected.sql`
+   16. `supabase/migrations/016_desk_custom_discount.sql`
    9. *(optional, sample data)* `supabase/seed.sql` adds 40 sample products.
    10. *(optional, after creating a staff user)* `supabase/fake_sales.sql` creates 50 fake sales over the last 4 days through the real sale logic. Run `supabase/reset_test_data.sql` **before the event** to delete all test sales, put the sold stock back, and restart invoice numbers at 1.
 4. **Create your own login (first admin only):** open **Authentication → Users → Add user → Create new user**, enter an email and password, and tick *Auto confirm user*. Each new user gets a `profiles` row automatically, with the role **cashier**. Everyone after you is added from the app (step 6).
@@ -173,7 +174,7 @@ Cashiers take cash at the sale and hand it in at the main table. Whoever runs th
 
 - Every cash invoice still waiting for its cash is a **blinking chip** (amber, or red after 30 minutes), grouped by cashier with their total to hand in. Card-only invoices never wait. Split sales wait for their cash part only. Sales made by an **admin** are already collected (the admin sells at the table), so they go straight to *Received today*.
 - Tap chips (or *Select all*, or type the invoice number), then **Mark cash received**. *Received today* lists what came in, by whom, with **Undo** (a reason is required). Invoices voided after their cash was received are flagged there.
-- **✎ on a chip** lets the desk add, change or remove item or bill discounts on that invoice while it is still waiting. The same reasons and notes apply, but items, quantities and prices can't change. The cashier then hands in the lower amount. *Save & reprint* prints a receipt marked **CORRECTED**, and *Save & mark cash received* does both in one tap. Every change is audited and keeps the original total.
+- **✎ on a chip** lets the desk add, change or remove item or bill discounts on that invoice while it is still waiting. The desk gives a plain **Rs off** or **% off** discount (note optional), saved as *Desk discount*. The admin's reasons such as PR and FOC appear here only for admins, and the database refuses them from anyone else. Items, quantities and prices can't change. The cashier then hands in the lower amount. *Save & reprint* prints a receipt marked **CORRECTED**, and *Save & mark cash received* does both in one tap. Every change is audited and keeps the original total.
 - Cashiers see a blinking **"Cash to hand in"** banner on the Sell screen, and a *Cash pending* / *Handed in* chip on each invoice in their history.
 - This is separate from the lump-sum *Reports → Cash by cashier*, which stays as it was. A desk discount lowers the cash expected there too.
 

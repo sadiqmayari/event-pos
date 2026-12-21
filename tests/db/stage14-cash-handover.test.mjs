@@ -52,25 +52,25 @@ await one(DESK, `select public.unmark_cash_received($1, 'wrong invoice')`, [cash
 b = await board(DESK)
 check('undo puts it back to waiting', Boolean(pend(cash1.id)))
 
-console.log('desk discounts')
+console.log('desk discounts (reasons: admin at the desk)')
 const items1 = (await db.query(`select id from public.sale_items where sale_id = $1`, [cash1.id])).rows
 await expectErr('cashier cannot adjust', /NOT_AUTHORIZED/, () => as(db, CASHIER, `select public.adjust_sale_discounts($1, $2::jsonb)`, [cash1.id, JSON.stringify([{ sale_item_id: items1[0].id, reason_id: PR, value: 10, note: 'vip' }])]))
-await expectErr('note is required', /NOTE_REQUIRED/, () => as(db, DESK, `select public.adjust_sale_discounts($1, $2::jsonb)`, [cash1.id, JSON.stringify([{ sale_item_id: items1[0].id, reason_id: PR, value: 10, note: '' }])]))
-const a1 = (await one(DESK, `select public.adjust_sale_discounts($1, $2::jsonb) as s`, [cash1.id, JSON.stringify([{ sale_item_id: items1[0].id, reason_id: PR, value: 10, note: 'blogger' }])]))[0].s
+await expectErr('note is required', /NOTE_REQUIRED/, () => as(db, ADMIN, `select public.adjust_sale_discounts($1, $2::jsonb)`, [cash1.id, JSON.stringify([{ sale_item_id: items1[0].id, reason_id: PR, value: 10, note: '' }])]))
+const a1 = (await one(ADMIN, `select public.adjust_sale_discounts($1, $2::jsonb) as s`, [cash1.id, JSON.stringify([{ sale_item_id: items1[0].id, reason_id: PR, value: 10, note: 'blogger' }])]))[0].s
 check('PR 10% on the wallet: total 1800 → 1620', a1.total === 1620 && a1.line_discount_total === 180 && a1.items[0].discount_reason_name === 'PR', JSON.stringify({ t: a1.total }))
 check('cash to hand in drops, change recomputed (2000 received → 380 change)', a1.cash_amount === 1620 && a1.change_due === 380)
 check('original total and editor kept', a1.original_total === 1800 && Boolean(a1.adjusted_at))
-const a2 = (await one(DESK, `select public.adjust_sale_discounts($1, '[]'::jsonb, $2::jsonb) as s`, [cash1.id, JSON.stringify({ reason_id: PR, value: 50, note: 'manager ok' })]))[0].s
+const a2 = (await one(ADMIN, `select public.adjust_sale_discounts($1, '[]'::jsonb, $2::jsonb) as s`, [cash1.id, JSON.stringify({ reason_id: PR, value: 50, note: 'manager ok' })]))[0].s
 check('bill PR 50% on top: 1620 → 810, line discount kept', a2.total === 810 && a2.bill_discount_amount === 810 && a2.line_discount_total === 180)
 const a3 = (await one(DESK, `select public.adjust_sale_discounts($1, $2::jsonb, '{"clear":true}'::jsonb) as s`, [cash1.id, JSON.stringify([{ sale_item_id: items1[0].id, clear: true }])]))[0].s
 check('clearing both gives back the full 1800, original stays 1800', a3.total === 1800 && a3.cash_amount === 1800 && a3.original_total === 1800)
 
 const splitItems = (await db.query(`select id, product_id from public.sale_items where sale_id = $1`, [split.id])).rows
 const wl = splitItems.find((i) => i.product_id === wallet.id)
-const sp = (await one(DESK, `select public.adjust_sale_discounts($1, $2::jsonb) as s`, [split.id, JSON.stringify([{ sale_item_id: wl.id, reason_id: PR, value: 10, note: 'pr' }])]))[0].s
+const sp = (await one(ADMIN, `select public.adjust_sale_discounts($1, $2::jsonb) as s`, [split.id, JSON.stringify([{ sale_item_id: wl.id, reason_id: PR, value: 10, note: 'pr' }])]))[0].s
 check('split: card part kept, cash part drops 1350 → 1170', sp.card_amount === 1000 && sp.cash_amount === 1170 && sp.total === 2170)
 await expectErr('split total cannot go below its card part', /BELOW_CARD_PART/, () =>
-  as(db, DESK, `select public.adjust_sale_discounts($1, $2::jsonb)`, [split.id, JSON.stringify([{ sale_item_id: wl.id, reason_id: FOC, note: 'free' }])]))
+  as(db, ADMIN, `select public.adjust_sale_discounts($1, $2::jsonb)`, [split.id, JSON.stringify([{ sale_item_id: wl.id, reason_id: FOC, note: 'free' }])]))
 
 const disc = await one(ADMIN, `select * from public.discount_report(current_date, current_date, 'UTC')`)
 check('desk discount shows in the discount report', disc.some((d) => d.reason === 'PR' && d.note === 'pr'))
@@ -80,7 +80,7 @@ check('every change audited', audit === 4)
 await one(DESK, `select public.mark_cash_received($1)`, [[cash2.id]])
 const c2items = (await db.query(`select id from public.sale_items where sale_id = $1`, [cash2.id])).rows
 await expectErr('received invoice is locked', /ALREADY_RECEIVED/, () =>
-  as(db, DESK, `select public.adjust_sale_discounts($1, $2::jsonb)`, [cash2.id, JSON.stringify([{ sale_item_id: c2items[0].id, reason_id: PR, value: 10, note: 'late' }])]))
+  as(db, ADMIN, `select public.adjust_sale_discounts($1, $2::jsonb)`, [cash2.id, JSON.stringify([{ sale_item_id: c2items[0].id, reason_id: PR, value: 10, note: 'late' }])]))
 await expectErr('card-only invoice cannot be adjusted at the desk', /NOT_CASH/, () => as(db, DESK, `select public.adjust_sale_discounts($1, '[]'::jsonb)`, [card.id]))
 
 
@@ -104,8 +104,8 @@ await one(ADMIN, `insert into public.bundle_items (bundle_id, product_id, qty) v
 const bs = await sell(CASHIER, { payment_method: 'cash', items: [{ bundle_id: bun, qty: 1, unit_price: 2000 }] })
 const bl = (await db.query(`select id from public.sale_items where sale_id = $1`, [bs.id])).rows[0]
 await expectErr('bundle lines cannot get a desk discount', /BUNDLE_LINE/, () =>
-  as(db, DESK, `select public.adjust_sale_discounts($1, $2::jsonb)`, [bs.id, JSON.stringify([{ sale_item_id: bl.id, reason_id: PR, value: 10, note: 'x' }])]))
-const bb = (await one(DESK, `select public.adjust_sale_discounts($1, '[]'::jsonb, $2::jsonb) as s`, [bs.id, JSON.stringify({ reason_id: PR, value: 10, note: 'bundle bill' })]))[0].s
+  as(db, ADMIN, `select public.adjust_sale_discounts($1, $2::jsonb)`, [bs.id, JSON.stringify([{ sale_item_id: bl.id, reason_id: PR, value: 10, note: 'x' }])]))
+const bb = (await one(ADMIN, `select public.adjust_sale_discounts($1, '[]'::jsonb, $2::jsonb) as s`, [bs.id, JSON.stringify({ reason_id: PR, value: 10, note: 'bundle bill' })]))[0].s
 check('but a bill discount on a bundle sale works (2000 → 1800)', bb.total === 1800)
 
 console.log('closed event')

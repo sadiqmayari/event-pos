@@ -7,24 +7,32 @@ import { errorMessage } from '../../lib/errors'
 import { discountAmount, type Discount } from '../../lib/pricing'
 import type { DiscountReason, Sale, SaleItem } from '../../lib/types'
 import { useDiscountReasons } from '../discounts/useDiscountReasons'
-import { discountToDraft, draftToDiscount, ReasonDiscountEditor, type ReasonDraft } from '../sales/ReasonDiscountEditor'
+import { useAuth } from '../../auth/AuthProvider'
+import { CUSTOM_PCT, CUSTOM_RS, discountToDraft, draftToDiscount, isCustom, ReasonDiscountEditor, type ReasonDraft } from '../sales/ReasonDiscountEditor'
 import { printReceipt } from '../receipts/printer'
 import { fetchHandoverSale, markCashReceived } from './useHandover'
 
 const EMPTY: ReasonDraft = { reasonId: '', value: '', note: '' }
 
+/** A saved discount without a reason (desk Rs / % discount) comes back as a custom draft. */
+function customDraft(type: string | null | undefined, value: unknown, note: string | null | undefined): ReasonDraft {
+  return { reasonId: type === 'percent' ? CUSTOM_PCT : CUSTOM_RS, value: String(Number(value ?? 0)), note: note ?? '' }
+}
 function itemDraft(i: SaleItem): ReasonDraft {
-  if (!i.discount_amount || !i.discount_reason_id) return EMPTY
+  if (!i.discount_amount) return EMPTY
+  if (!i.discount_reason_id) return customDraft(i.discount_type, i.discount_value, i.discount_note)
   return discountToDraft({ type: i.discount_type ?? 'amount', value: Number(i.discount_value ?? 0), reasonId: i.discount_reason_id, note: i.discount_note ?? '' })
 }
 function billDraft(s: Sale): ReasonDraft {
-  if (!s.bill_discount_amount || !s.bill_discount_reason_id) return EMPTY
+  if (!s.bill_discount_amount) return EMPTY
+  if (!s.bill_discount_reason_id) return customDraft(s.bill_discount_type, s.bill_discount_value, s.bill_discount_note)
   return discountToDraft({ type: s.bill_discount_type ?? 'amount', value: Number(s.bill_discount_value ?? 0), reasonId: s.bill_discount_reason_id, note: s.bill_discount_note ?? '' })
 }
 const same = (a: ReasonDraft, b: ReasonDraft) => a.reasonId === b.reasonId && a.value === b.value && a.note.trim() === b.note.trim()
 
 function payload(d: ReasonDraft, reasons: DiscountReason[]) {
   if (!d.reasonId) return { clear: true }
+  if (isCustom(d.reasonId)) return { custom: true, type: d.reasonId === CUSTOM_PCT ? 'percent' : 'amount', value: Number(d.value || 0), note: d.note.trim() }
   const r = reasons.find((x) => x.id === d.reasonId)
   return { reason_id: d.reasonId, type: r?.kind === 'amount' ? 'amount' : 'percent', value: r?.kind === 'free' ? null : Number(d.value || 0), note: d.note.trim() }
 }
@@ -33,6 +41,7 @@ function payload(d: ReasonDraft, reasons: DiscountReason[]) {
 export function AdjustInvoiceDialog({ saleId, onClose, onDone }: { saleId: string | null; onClose: () => void; onDone: () => void }) {
   const toast = useToast()
   const { data: reasons = [] } = useDiscountReasons()
+  const { isAdmin } = useAuth()
   const [sale, setSale] = useState<Sale | null>(null)
   const [loadErr, setLoadErr] = useState<string | null>(null)
   const [lines, setLines] = useState<Record<number, ReasonDraft>>({})
@@ -143,7 +152,7 @@ export function AdjustInvoiceDialog({ saleId, onClose, onDone }: { saleId: strin
                   </div>
                   {!i.bundle_line_id && (
                     <Button size="sm" variant={d ? 'primary' : 'secondary'} onClick={() => setEditing(editing === i.id ? null : i.id)}>
-                      {d ? `${d.reasonName}${d.type === 'percent' && d.value !== 100 ? ` ${d.value}%` : d.type === 'amount' ? ` Rs ${d.value}` : ''} ✓` : 'Discount'}
+                      {d ? `${isCustom(d.reasonId ?? '') ? '' : `${d.reasonName} `}${d.type === 'percent' ? (d.value === 100 ? 'free' : `${d.value}% off`) : `Rs ${d.value} off`} ✓` : 'Discount'}
                     </Button>
                   )}
                   <div className="w-28 text-right">
@@ -153,7 +162,7 @@ export function AdjustInvoiceDialog({ saleId, onClose, onDone }: { saleId: strin
                 </div>
                 {editing === i.id && (
                   <div className="mt-3 rounded-2xl bg-slate-50 p-3">
-                    <ReasonDiscountEditor reasons={reasons} where="line" base={gross} draft={lines[i.id] ?? EMPTY}
+                    <ReasonDiscountEditor custom showReasons={isAdmin} reasons={reasons} where="line" base={gross} draft={lines[i.id] ?? EMPTY}
                       onChange={(v) => setLines((x) => ({ ...x, [i.id]: v }))} />
                   </div>
                 )}
@@ -163,13 +172,13 @@ export function AdjustInvoiceDialog({ saleId, onClose, onDone }: { saleId: strin
               <div className="flex items-center gap-3">
                 <div className="flex-1 font-semibold">Bill discount</div>
                 <Button size="sm" variant={calc.billD ? 'primary' : 'secondary'} onClick={() => setEditing(editing === 'bill' ? null : 'bill')}>
-                  {calc.billD ? `${calc.billD.reasonName} ✓` : '+ Add bill discount'}
+                  {calc.billD ? `${calc.billD.type === 'percent' ? `${calc.billD.value}% off` : `Rs ${calc.billD.value} off`} ✓` : '+ Add bill discount'}
                 </Button>
                 <div className="w-28 text-right font-bold tabular-nums">{calc.billDisc ? `-${formatRs(calc.billDisc)}` : '-'}</div>
               </div>
               {editing === 'bill' && (
                 <div className="mt-3 rounded-2xl bg-slate-50 p-3">
-                  <ReasonDiscountEditor reasons={reasons} where="bill" base={calc.sub} draft={bill} onChange={setBill} />
+                  <ReasonDiscountEditor custom showReasons={isAdmin} reasons={reasons} where="bill" base={calc.sub} draft={bill} onChange={setBill} />
                 </div>
               )}
             </li>
