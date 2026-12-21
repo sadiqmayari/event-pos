@@ -10,6 +10,7 @@ import { HistoryPage } from './features/history/HistoryPage'
 import { EventsPage } from './features/events/EventsPage'
 import { ReportsPage } from './features/reports/ReportsPage'
 import { SettingsPage } from './features/settings/SettingsPage'
+import { CollectPage } from './features/collect/CollectPage'
 import { PrintHost } from './features/receipts/PrintHost'
 import { UpdateBanner } from './features/offline/UpdateBanner'
 import { supabaseConfigured } from './lib/supabase'
@@ -28,6 +29,7 @@ export default function App() {
             <Route index element={<SalesPage />} />
             <Route path="products" element={<RequireRole role="admin"><ProductsPage /></RequireRole>} />
             <Route path="history" element={<HistoryPage />} />
+            <Route path="collect" element={<CollectPage />} />
             <Route path="reports" element={<RequireRole role="admin"><ReportsPage /></RequireRole>} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="events" element={<RequireRole role="admin"><EventsPage /></RequireRole>} />

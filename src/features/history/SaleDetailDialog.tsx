@@ -64,6 +64,8 @@ export function SaleDetailDialog({ saleId, onClose }: { saleId: string | null; o
               <dt className="text-slate-500">Cashier</dt><dd>{sale.cashier_name}</dd>
               <dt className="text-slate-500">Items</dt><dd>{sale.items_count}</dd>
               <dt className="text-slate-500">Total</dt><dd className="font-bold">{formatRs(sale.total)}</dd>
+              {sale.status === 'completed' && sale.cash_amount > 0 && <><dt className="text-slate-500">Cash handed in</dt><dd>{sale.cash_received_at ? `${formatDateTime(sale.cash_received_at)} to ${sale.cash_received_by_name ?? 'the desk'}` : 'Not yet'}</dd></>}
+              {sale.adjusted_at && <><dt className="text-slate-500">Changed at desk</dt><dd>{formatDateTime(sale.adjusted_at)} by {sale.adjusted_by_name} (was {formatRs(sale.original_total ?? 0)})</dd></>}
               {sale.device_id && <><dt className="text-slate-500">Device</dt><dd>{sale.device_id}</dd></>}
             </dl>
             {sale.status === 'voided' && (

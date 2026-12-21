@@ -10,6 +10,7 @@ import { MyShiftCard } from '../reports/CashierCashup'
 import { useAuth } from '../../auth/AuthProvider'
 import { useEventInView } from '../events/useEvents'
 import { EventPicker } from '../events/EventPicker'
+import { HandoverChip } from '../collect/MyCashDue'
 
 export function HistoryPage() {
   const { isAdmin } = useAuth()
@@ -95,7 +96,7 @@ export function HistoryPage() {
                     <td className="px-4 py-3 capitalize">{s.payment_method === 'split' ? 'Cash + Card' : s.payment_method}</td>
                     <td className="px-4 py-3 text-right">{s.items_count}</td>
                     <td className={cx('px-4 py-3 text-right font-semibold tabular-nums', s.status === 'voided' && 'line-through')}>{formatRs(s.total)}</td>
-                    <td className="px-4 py-3 text-right">{s.status === 'voided' ? <Badge tone="red">Void</Badge> : <span className="text-sm font-semibold text-teal-700">View ›</span>}</td>
+                    <td className="px-4 py-3 text-right">{s.status === 'voided' ? <Badge tone="red">Void</Badge> : <span className="inline-flex items-center gap-2"><HandoverChip sale={s} /><span className="text-sm font-semibold text-teal-700">View ›</span></span>}</td>
                   </tr>
                 ))}
               </tbody>

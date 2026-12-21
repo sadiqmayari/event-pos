@@ -7,6 +7,7 @@ export interface Profile {
   role: Role
   active: boolean
   can_discount?: boolean
+  can_collect?: boolean
   created_at: string
 }
 
@@ -87,6 +88,7 @@ export interface SaleItem {
   discount_value: number | null
   discount_amount: number
   line_total: number
+  discount_reason_id?: string | null
   discount_reason_name?: string | null
   discount_note?: string | null
   bundle_id?: string | null
@@ -134,6 +136,7 @@ export interface Sale {
   bill_discount_type: 'amount' | 'percent' | null
   bill_discount_value: number | null
   bill_discount_amount: number
+  bill_discount_reason_id?: string | null
   bill_discount_reason_name?: string | null
   bill_discount_note?: string | null
   total: number
@@ -149,6 +152,11 @@ export interface Sale {
   voided_by: string | null
   voided_by_name: string | null
   void_reason: string | null
+  cash_received_at?: string | null
+  cash_received_by_name?: string | null
+  adjusted_at?: string | null
+  adjusted_by_name?: string | null
+  original_total?: number | null
   synced_from_offline: boolean
   items?: SaleItem[]
 }

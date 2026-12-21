@@ -28,6 +28,12 @@ export function useDiscountReasons() {
   })
 }
 
+/** Collect-cash desk: admins always; other staff when an admin ticked it for them. */
+export function useCanCollect() {
+  const { profile, isAdmin } = useAuth()
+  return isAdmin || Boolean(profile?.can_collect)
+}
+
 /** Admins always; other staff only when an admin switched it on for them. */
 export function useCanDiscount() {
   const { profile, isAdmin } = useAuth()

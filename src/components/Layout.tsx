@@ -4,10 +4,12 @@ import { cx } from './ui'
 import { OfflineBanner, OfflineStatus } from '../features/offline/OfflineStatus'
 import { StationBadge } from '../features/receipts/StationPanel'
 import { useCurrentEvent } from '../features/events/useEvents'
+import { useCanCollect } from '../features/discounts/useDiscountReasons'
 
 
-const links: { to: string; label: string; admin?: boolean }[] = [
+const links: { to: string; label: string; admin?: boolean; collect?: boolean }[] = [
   { to: '/', label: 'Sell' },
+  { to: '/collect', label: 'Collect cash', collect: true },
   { to: '/products', label: 'Stock', admin: true },
   { to: '/history', label: 'History' },
   { to: '/reports', label: 'Reports', admin: true },
@@ -18,6 +20,7 @@ const links: { to: string; label: string; admin?: boolean }[] = [
 
 export function Layout() {
   const { profile, isAdmin, signOut } = useAuth()
+  const canCollect = useCanCollect()
 
   return (
     <div className="flex h-dvh flex-col">
@@ -27,7 +30,7 @@ export function Layout() {
           <span className="hidden font-bold lg:inline">Event POS</span>
         </div>
         <nav className="flex flex-1 gap-1 overflow-x-auto">
-          {links.filter((l) => !l.admin || isAdmin).map((l) => (
+          {links.filter((l) => (!l.admin || isAdmin) && (!l.collect || canCollect)).map((l) => (
             <NavLink
               key={l.to}
               to={l.to}

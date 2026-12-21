@@ -116,6 +116,6 @@ export function buildReceipt(sale: Sale, settings: Settings, opts: { reprint?: b
     payments,
     footerLines: splitLines(settings.receipt_footer),
     servedBy: (sale.cashier_name || '').trim().toUpperCase(),
-    banner: opts.test ? 'TEST PRINT' : sale.status === 'voided' ? '*** VOID ***' : opts.reprint ? 'REPRINT' : null,
+    banner: opts.test ? 'TEST PRINT' : sale.status === 'voided' ? '*** VOID ***' : sale.adjusted_at ? 'CORRECTED' : opts.reprint ? 'REPRINT' : null,
   }
 }

@@ -25,3 +25,10 @@
   #print-root .receipt { margin: 0 auto; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ---------- collect-cash desk: blinking chips ---------- */
+@keyframes pend-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgb(245 158 11 / 0.7); } 50% { box-shadow: 0 0 0 7px rgb(245 158 11 / 0); } }
+@keyframes late-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgb(220 38 38 / 0.7); } 50% { box-shadow: 0 0 0 7px rgb(220 38 38 / 0); } }
+.chip-pending { animation: pend-pulse 1.4s ease-in-out infinite; }
+.chip-late { animation: late-pulse 1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .chip-pending, .chip-late { animation: none; } }

@@ -18,6 +18,7 @@ import { LineEditDialog } from './LineEditDialog'
 import { BillDiscountDialog } from './BillDiscountDialog'
 import { PaymentDialog, runPrint } from './PaymentDialog'
 import { getLastSale } from './submitSale'
+import { MyCashDue } from '../collect/MyCashDue'
 
 export function SalesPage() {
   const toast = useToast()
@@ -161,6 +162,7 @@ export function SalesPage() {
       {/* products */}
       <section className="flex min-h-0 flex-1 flex-col">
         <div className="space-y-2 border-b border-slate-200 bg-slate-50 p-3">
+          <MyCashDue />
           <div className="flex gap-2">
             <Input ref={searchRef} type="search" autoFocus value={search} onChange={(e) => setSearch(e.target.value)}
               onKeyDown={onSearchKey} placeholder="Search name, or scan / type SKU and press Enter" className="h-14 flex-1 text-lg" />
