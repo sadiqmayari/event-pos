@@ -93,20 +93,20 @@ export function CollectPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 p-4 pb-32">
+    <div className="mx-auto max-w-7xl space-y-4 p-3 sm:p-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold">Collect cash</h1>
-        <div className="flex rounded-xl border border-slate-300 bg-white p-1">
+        <h1 className="text-2xl font-extrabold tracking-tight">Collect cash</h1>
+        <div className="flex rounded-xl border border-line bg-slate-100 p-1">
           {(['pending', 'received'] as const).map((t) => (
             <button key={t} type="button" onClick={() => setTab(t)}
-              className={cx('h-10 rounded-lg px-4 text-sm font-semibold', tab === t ? 'bg-teal-700 text-white' : 'text-slate-600')}>
+              className={cx('h-10 rounded-lg px-4 text-sm font-semibold', tab === t ? 'bg-white text-ink shadow-card' : 'text-muted')}>
               {t === 'pending' ? `Waiting · ${pending.length}` : `Received today · ${receivedToday.length}`}
             </button>
           ))}
         </div>
-        <form onSubmit={onFind} className="ml-auto flex items-center gap-2">
+        <form onSubmit={onFind} className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
           <label htmlFor="find-inv" className="text-sm text-slate-600">Invoice #</label>
-          <Input id="find-inv" inputMode="numeric" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Type number" className="w-40 text-lg font-bold" />
+          <Input id="find-inv" inputMode="numeric" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Type number" className="w-full text-lg font-bold sm:w-40" />
           <Button type="submit" variant="secondary">Find</Button>
         </form>
         <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-right">
@@ -133,7 +133,7 @@ export function CollectPage() {
               {groups.map((g) => {
                 const total = g.items.reduce((t, p) => t + p.cash_amount, 0)
                 return (
-                  <section key={g.id} className="rounded-2xl border border-slate-200 bg-white p-4">
+                  <section key={g.id} className="rounded-2xl border border-line bg-white shadow-card p-4">
                     <div className="mb-3 flex items-center gap-3">
                       <div className="grid size-10 place-items-center rounded-full bg-teal-100 font-extrabold text-teal-800">{g.name.charAt(0).toUpperCase()}</div>
                       <div>
@@ -188,7 +188,7 @@ export function CollectPage() {
           ))}
           <ReceivedSummary rows={receivedToday} />
           {receivedToday.length === 0 ? <EmptyState title="Nothing received yet today" /> : (
-            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+            <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-card">
               <table className="w-full min-w-[720px]">
                 <thead className="bg-slate-50 text-left text-sm text-slate-600">
                   <tr><th className="px-4 py-3">Invoice</th><th className="px-4 py-3">Cashier</th><th className="px-4 py-3">Sold</th><th className="px-4 py-3">Received</th><th className="px-4 py-3">By</th><th className="px-4 py-3 text-right">Cash</th><th className="px-4 py-3" /></tr>
@@ -213,11 +213,11 @@ export function CollectPage() {
       )}
 
       {tab === 'pending' && selected.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-4 bg-slate-900 px-6 py-4 text-white shadow-2xl">
+        <div className="animate-sheet-up sticky bottom-3 z-30 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-slate-900 px-4 py-3 text-white shadow-pop sm:px-6">
           <div className="text-lg"><b>{selected.length}</b> selected</div>
           <div className="text-2xl font-extrabold tabular-nums">{formatRs(selTotal)}</div>
           <Button variant="ghost" className="ml-auto text-white hover:bg-slate-800" onClick={() => setSel(new Set())}>Clear</Button>
-          <Button variant="success" size="lg" busy={busy} onClick={() => void markSelected()}>✓ Mark cash received</Button>
+          <Button variant="success" size="lg" className="w-full sm:w-auto" busy={busy} onClick={() => void markSelected()}>✓ Mark cash received</Button>
         </div>
       )}
 
@@ -242,7 +242,7 @@ function ReceivedSummary({ rows }: { rows: ReceivedInvoice[] }) {
         <div className="text-xl font-extrabold tabular-nums text-emerald-900">{formatRs(all)}</div>
       </div>
       {[...by.values()].map((x) => (
-        <div key={x.name} className="rounded-2xl border border-slate-200 bg-white p-3">
+        <div key={x.name} className="rounded-2xl border border-line bg-white shadow-card p-3">
           <div className="text-sm text-slate-600">{x.name} · {x.n}</div>
           <div className="text-xl font-bold tabular-nums">{formatRs(x.total)}</div>
         </div>

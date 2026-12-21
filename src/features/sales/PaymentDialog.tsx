@@ -114,12 +114,12 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
 
   return (
     <Modal open={open} onClose={close} title={`Payment · ${formatRs(total)}`} size="xl"
-      footer={phase.kind === 'error' ? null : <>
-        <Button variant="secondary" size="lg" onClick={close} disabled={saving}>Back</Button>
-        <Button variant="success" size="lg" className="min-w-56" busy={saving} disabled={Boolean(problem)} onClick={() => void complete()}>
+      footer={phase.kind === 'error' ? null : <div className="flex w-full gap-2 sm:w-auto">
+        <Button variant="secondary" size="lg" className="px-5" onClick={close} disabled={saving}>Back</Button>
+        <Button variant="success" size="lg" className="flex-1 font-extrabold sm:min-w-64" busy={saving} disabled={Boolean(problem)} onClick={() => void complete()}>
           {saving ? 'Saving…' : `Complete sale · ${formatRs(total)}`}
         </Button>
-      </>}>
+      </div>}>
       {phase.kind === 'error' ? (
         <ErrorView phase={phase} onRetry={() => void complete()} onBack={() => setPhase({ kind: 'form' })}
           onFixStock={(s) => { onFixStock(s); onClose() }}

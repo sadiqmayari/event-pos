@@ -76,11 +76,11 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-4">
-      <h1 className="text-2xl font-bold">Settings</h1>
+    <div className="mx-auto max-w-6xl space-y-6 p-3 sm:p-6">
+      <h1 className="text-2xl font-extrabold tracking-tight">Settings</h1>
 
       {/* ---------------- printer (this device) ---------------- */}
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
+      <section className="space-y-4 rounded-2xl border border-line bg-white shadow-card p-5">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="mr-auto text-lg font-bold">Receipt printer on this device</h2>
           <Badge tone="slate">Device {getDeviceId()}</Badge>
@@ -175,7 +175,7 @@ export function SettingsPage() {
       {isAdmin && <DiscountReasonsAdmin />}
 
       {/* ---------------- receipt design (admin) ---------------- */}
-      <section className="grid gap-6 rounded-2xl border border-slate-200 bg-white p-5 lg:grid-cols-[1fr_auto]">
+      <section className="grid gap-6 rounded-2xl border border-line bg-white shadow-card p-5 lg:grid-cols-[1fr_auto]">
         <div className="space-y-4">
           <h2 className="text-lg font-bold">Receipt {!isAdmin && <Badge className="ml-2">admin only</Badge>}</h2>
           <p className="text-sm text-slate-600">The top line of every receipt is the event's name. Event name, dates and opening cash are set on the <b>Events</b> page.</p>

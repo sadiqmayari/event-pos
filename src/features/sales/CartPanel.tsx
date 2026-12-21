@@ -24,7 +24,7 @@ export function CartPanel({ totals, maxQty, onEditLine, onBillDiscount, onCharge
   const problems = totals.lines.filter((l) => (maxQty.get(l.product_id) ?? 0) < l.qty)
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-white">
+    <div className="flex h-full min-h-0 w-full flex-col bg-white">
       <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-3">
         <div className="leading-tight">
           <h2 className="text-xl font-extrabold tracking-tight">Cart</h2>
