@@ -42,25 +42,25 @@ export function StaffPage() {
       <p className="text-sm text-slate-600">Each person logs in with their own email and password. Deactivate someone to stop them logging in; their sales stay in the records.</p>
       {error && <ErrorBox>{error}</ErrorBox>}
       {staff.isLoading ? <Spinner /> : (
-        <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-card">
-          <table className="w-full min-w-[760px]">
-            <thead className="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+        <div className="md:overflow-x-auto md:rounded-2xl md:border md:border-line md:bg-white md:shadow-card">
+          <table className="block w-full md:table md:min-w-[760px]">
+            <thead className="hidden bg-slate-50 md:table-header-group text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
               <tr><th className="px-4 py-3">Name (printed on receipts)</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Role</th><th className="px-4 py-3">Permissions</th><th className="px-4 py-3">Status</th></tr>
             </thead>
-            <tbody>
+            <tbody className="block space-y-2 md:table-row-group md:space-y-0">
               {(staff.data ?? []).map((p) => (
-                <tr key={p.id} className="border-t border-slate-100">
-                  <td className="px-4 py-2">
+                <tr key={p.id} className="block space-y-2 rounded-2xl border border-line bg-white p-3.5 shadow-card md:table-row md:space-y-0 md:rounded-none md:border-x-0 md:border-b-0 md:border-t-slate-100 md:p-0 md:shadow-none">
+                  <td className="block md:table-cell md:px-4 md:py-2">
                     <Input defaultValue={p.full_name} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== p.full_name) void update(p, { full_name: v }) }} />
                   </td>
-                  <td className="px-4 py-2 text-slate-600">{p.email}{p.id === me?.id && <Badge tone="teal" className="ml-2">you</Badge>}</td>
-                  <td className="px-4 py-2">
-                    <Select value={p.role} onChange={(e) => void update(p, { role: e.target.value as Role })} className="w-36">
+                  <td className="block text-sm text-slate-600 md:table-cell md:px-4 md:py-2 md:text-base">{p.email}{p.id === me?.id && <Badge tone="teal" className="ml-2">you</Badge>}</td>
+                  <td className="block md:table-cell md:px-4 md:py-2">
+                    <Select value={p.role} onChange={(e) => void update(p, { role: e.target.value as Role })} className="w-full md:w-36">
                       <option value="cashier">Cashier</option>
                       <option value="admin">Admin</option>
                     </Select>
                   </td>
-                  <td className="px-4 py-2">
+                  <td className="block md:table-cell md:px-4 md:py-2">
                     {p.role === 'admin' ? <span className="text-sm text-slate-500">always</span> : (
                       <div className="space-y-1">
                         <label className="flex items-center gap-2 text-sm">
@@ -74,7 +74,7 @@ export function StaffPage() {
                       </div>
                     )}
                   </td>
-                  <td className="px-4 py-2">
+                  <td className="block md:table-cell md:px-4 md:py-2">
                     <Button size="sm" variant={p.active ? 'secondary' : 'success'} onClick={() => void update(p, { active: !p.active })}>
                       {p.active ? 'Deactivate' : 'Activate'}
                     </Button>

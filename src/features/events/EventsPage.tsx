@@ -65,7 +65,7 @@ function CurrentEvent({ event }: { event: EventRow }) {
   }
 
   return (
-    <section className="space-y-4 rounded-2xl border-2 border-teal-600 bg-white p-5">
+    <section className="space-y-4 rounded-2xl border-2 border-teal-600 bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-xl font-bold">{event.name}</h2>
         <Badge tone="green">Open</Badge>
@@ -177,7 +177,7 @@ function StartEvent({ pastEvents }: { pastEvents: EventRow[] }) {
   }
 
   return (
-    <section className="space-y-4 rounded-2xl border border-line bg-white shadow-card p-5">
+    <section className="space-y-4 rounded-2xl border border-line bg-white shadow-card p-4 sm:p-5">
       <div className="flex items-center gap-2"><h2 className="mr-auto text-xl font-bold">Start a new event</h2><Badge tone="amber">No event open — selling is off</Badge></div>
       {error && <ErrorBox>{error}</ErrorBox>}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

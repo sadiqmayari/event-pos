@@ -30,7 +30,30 @@ export function BundlesAdmin() {
         : bundles.length === 0 ? (
           <EmptyState title="No bundles yet">Create one, e.g. A + B + C (Rs 6,000) sold together for Rs 5,000.</EmptyState>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-card">
+          <>
+          <ul className="space-y-2 md:hidden">
+            {bundles.map((b) => {
+              const list = bundleListPrice(b, byId)
+              return (
+                <li key={b.id}>
+                  <button type="button" onClick={() => { setEditing(b); setOpen(true) }}
+                    className="w-full rounded-2xl border border-line bg-white p-3.5 text-left shadow-card active:bg-slate-50">
+                    <span className="flex items-start gap-2">
+                      <span className="min-w-0 flex-1 font-semibold">{b.name} {!b.active && <Badge>Off</Badge>}</span>
+                      <span className="text-right font-extrabold tabular-nums">{formatRs(b.price)}</span>
+                    </span>
+                    <span className="mt-0.5 block text-xs text-muted">{b.bundle_items.map((i) => `${i.qty} x ${byId.get(i.product_id)?.name ?? '?'}`).join(', ')}</span>
+                    <span className="mt-1.5 flex gap-3 text-xs tabular-nums">
+                      <span className="text-muted">List {formatRs(list)}</span>
+                      {list > b.price && <span className="text-emerald-700">Save {formatRs(list - b.price)}</span>}
+                      <span className="ml-auto font-semibold">{bundleAvailable(b, byId, new Map())} can sell</span>
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto rounded-2xl border border-line bg-white shadow-card md:block">
             <table className="w-full min-w-[720px]">
               <thead className="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
                 <tr>
@@ -64,6 +87,7 @@ export function BundlesAdmin() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       <BundleFormDialog open={open} bundle={editing} products={products} onClose={() => setOpen(false)} />
     </div>

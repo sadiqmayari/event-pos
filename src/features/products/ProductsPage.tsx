@@ -59,10 +59,10 @@ export function ProductsPage() {
   }
 
   const tabs = isAdmin && (
-    <div className="flex rounded-xl border border-slate-300 bg-white p-1">
+    <div className="grid grid-cols-2 rounded-xl border border-line bg-slate-100 p-1">
       {(['products', 'bundles'] as const).map((v) => (
         <button key={v} type="button" onClick={() => setView(v)}
-          className={cx('h-10 rounded-lg px-4 text-sm font-semibold capitalize', view === v ? 'bg-teal-700 text-white' : 'text-slate-600')}>
+          className={cx('h-10 rounded-lg px-4 text-sm font-semibold capitalize', view === v ? 'bg-white text-ink shadow-card' : 'text-muted')}>
           {v}
         </button>
       ))}
@@ -83,13 +83,15 @@ export function ProductsPage() {
     <div className="mx-auto max-w-7xl space-y-4 p-3 sm:p-6">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-2xl font-extrabold tracking-tight">Products & stock</h1>
-        {tabs}
-        <Button variant="secondary" onClick={exportStock} disabled={!products.length}>Export CSV</Button>
-        {isAdmin && <>
-          <Button variant="secondary" onClick={() => setCopyOpen(true)}>Copy from past event</Button>
-          <Button variant="secondary" onClick={() => setImportOpen(true)}>Import CSV</Button>
-          <Button onClick={() => { setEditing(null); setFormOpen(true) }}>+ Add product</Button>
-        </>}
+        {isAdmin && <Button className="sm:order-last" onClick={() => { setEditing(null); setFormOpen(true) }}>+ Add product</Button>}
+        {tabs && <div className="w-full sm:w-auto">{tabs}</div>}
+        <div className="no-scrollbar -mx-3 flex w-[calc(100%+1.5rem)] gap-2 overflow-x-auto px-3 sm:mx-0 sm:w-auto sm:px-0">
+          <Button size="sm" variant="secondary" className="shrink-0" onClick={exportStock} disabled={!products.length}>Export CSV</Button>
+          {isAdmin && <>
+            <Button size="sm" variant="secondary" className="shrink-0" onClick={() => setCopyOpen(true)}>Copy from past event</Button>
+            <Button size="sm" variant="secondary" className="shrink-0" onClick={() => setImportOpen(true)}>Import CSV</Button>
+          </>}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -100,15 +102,15 @@ export function ProductsPage() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Input className="min-w-64 flex-1" type="search" placeholder="Search name or SKU…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <Select className="w-auto min-w-44" value={category} onChange={(e) => setCategory(e.target.value)}>
+        <Input className="w-full sm:min-w-64 sm:flex-1" type="search" placeholder="Search name or SKU…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Select className="flex-1 sm:w-auto sm:min-w-44 sm:flex-none" value={category} onChange={(e) => setCategory(e.target.value)}>
           <option value="">All categories</option>
           {categories.map((c) => <option key={c}>{c}</option>)}
         </Select>
-        <div className="flex rounded-xl border border-slate-300 bg-white p-1">
+        <div className="flex w-full rounded-xl border border-line bg-slate-100 p-1 sm:w-auto [&>button]:flex-1">
           {(['all', 'low', 'out', 'inactive'] as StockFilter[]).map((f) => (
             <button key={f} type="button" onClick={() => setStockFilter(f)}
-              className={cx('h-10 rounded-lg px-3 text-sm font-semibold capitalize', stockFilter === f ? 'bg-slate-900 text-white' : 'text-slate-600')}>
+              className={cx('h-10 rounded-lg px-3 text-sm font-semibold capitalize', stockFilter === f ? 'bg-white text-ink shadow-card' : 'text-muted')}>
               {f === 'out' ? 'Out' : f}
             </button>
           ))}
@@ -122,7 +124,28 @@ export function ProductsPage() {
             {!products.length && isAdmin && 'Add products one by one, import a CSV file, or use Copy from past event.'}
           </EmptyState>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-card">
+          <>
+          <ul className="space-y-2 md:hidden">
+            {visible.map((p) => (
+              <li key={p.id} className="rounded-2xl border border-line bg-white p-3.5 shadow-card">
+                <div className="flex items-start gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold">{p.name}{!p.active && <Badge className="ml-2">inactive</Badge>}</div>
+                    <div className="truncate text-xs text-muted">{p.category} · {p.sku ?? 'No SKU'}</div>
+                  </div>
+                  <div className="text-right font-extrabold tabular-nums">{formatRs(p.price)}</div>
+                </div>
+                <div className="mt-2 flex items-center gap-2">
+                  <StockBadge product={p} />
+                  {isAdmin && <>
+                    <Button size="sm" variant="secondary" className="ml-auto" onClick={() => setAdjusting(p)}>Adjust stock</Button>
+                    <Button size="sm" variant="ghost" onClick={() => { setEditing(p); setFormOpen(true) }}>Edit</Button>
+                  </>}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto rounded-2xl border border-line bg-white shadow-card md:block">
             <table className="w-full min-w-[720px]">
               <thead className="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
                 <tr>
@@ -154,6 +177,7 @@ export function ProductsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
       {isAdmin && <p className="text-sm text-slate-500">Stock value at sale price: {formatRs(counts.value)}</p>}
@@ -169,10 +193,10 @@ export function ProductsPage() {
 function Stat({ label, value, tone, onClick }: { label: string; value: string; tone?: 'amber' | 'red'; onClick?: () => void }) {
   return (
     <button type="button" onClick={onClick} disabled={!onClick}
-      className={cx('rounded-2xl border bg-white p-4 text-left', onClick && 'hover:border-slate-400',
-        tone === 'amber' ? 'border-amber-300' : tone === 'red' ? 'border-rose-300' : 'border-slate-200')}>
-      <div className="text-sm text-slate-500">{label}</div>
-      <div className={cx('text-2xl font-bold', tone === 'amber' && 'text-amber-700', tone === 'red' && 'text-rose-700')}>{value}</div>
+      className={cx('rounded-2xl border bg-white p-3 text-left shadow-card sm:p-4', onClick && 'hover:border-slate-400',
+        tone === 'amber' ? 'border-amber-300' : tone === 'red' ? 'border-rose-300' : 'border-line')}>
+      <div className="text-xs font-medium text-muted sm:text-sm">{label}</div>
+      <div className={cx('text-xl font-extrabold tabular-nums sm:text-2xl', tone === 'amber' && 'text-amber-700', tone === 'red' && 'text-rose-700')}>{value}</div>
     </button>
   )
 }

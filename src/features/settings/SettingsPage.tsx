@@ -15,6 +15,7 @@ import { useSaveSettings, useSettings } from './useSettings'
 import { StationPicker, StationSetup } from '../receipts/StationPanel'
 import { useCurrentEvent } from '../events/useEvents'
 import { DiscountReasonsAdmin } from '../discounts/DiscountReasonsAdmin'
+import { ChangePassword } from '../../auth/ChangePassword'
 
 export function SettingsPage() {
   const { isAdmin, profile } = useAuth()
@@ -79,8 +80,10 @@ export function SettingsPage() {
     <div className="mx-auto max-w-6xl space-y-6 p-3 sm:p-6">
       <h1 className="text-2xl font-extrabold tracking-tight">Settings</h1>
 
+      <ChangePassword />
+
       {/* ---------------- printer (this device) ---------------- */}
-      <section className="space-y-4 rounded-2xl border border-line bg-white shadow-card p-5">
+      <section className="space-y-4 rounded-2xl border border-line bg-white shadow-card p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="mr-auto text-lg font-bold">Receipt printer on this device</h2>
           <Badge tone="slate">Device {getDeviceId()}</Badge>

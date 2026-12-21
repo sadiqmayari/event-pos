@@ -72,13 +72,28 @@ export function ReportsPage() {
         </div>
         <EventPicker />
         {(summary.isFetching || top.isFetching) && <Spinner className="size-5 text-teal-700" />}
-        <Button variant="secondary" onClick={() => { void summary.refetch(); void top.refetch() }}>Refresh</Button>
+        <Button variant="secondary" className="shrink-0" onClick={() => { void summary.refetch(); void top.refetch() }}>Refresh</Button>
       </div>
 
       {summary.error && <ErrorBox>{errorMessage(summary.error)}</ErrorBox>}
 
-      {/* per-day table */}
-      <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-card">
+      {/* per-day: cards on phones */}
+      <div className="grid grid-cols-2 gap-2 md:hidden">
+        {[...rows.map((r, i) => ({ key: r.day, label: `Day ${i + 1} · ${formatDayKey(r.day)}${r.day === today ? ' (today)' : ''}`, r })),
+          { key: 'all', label: `All ${rows.length} days`, r: totals }].map(({ key, label, r }) => (
+          <button key={key} type="button" onClick={() => setSelected(key)}
+            className={cx('rounded-2xl border bg-white p-3 text-left shadow-card', key === 'all' && 'col-span-2',
+              selected === key ? 'border-teal-500 ring-2 ring-teal-500/20' : 'border-line')}>
+            <span className="block truncate text-xs font-semibold text-muted">{label}</span>
+            <span className="block text-lg font-extrabold tabular-nums">{formatRs(r.total)}</span>
+            <span className="block text-xs text-muted tabular-nums">{r.invoices} inv · Cash {formatRs(r.cash)} · Card {formatRs(r.card)}</span>
+            {r.voided_invoices > 0 && <span className="block text-xs text-rose-700">{r.voided_invoices} void · {formatRs(r.voided_total)}</span>}
+          </button>
+        ))}
+      </div>
+
+      {/* per-day table (tablet/desktop) */}
+      <div className="hidden overflow-x-auto rounded-2xl border border-line bg-white shadow-card md:block">
         <table className="w-full min-w-[860px] text-right">
           <thead className="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
             <tr>
@@ -113,7 +128,7 @@ export function ReportsPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* selected day */}
-        <section className="space-y-3 rounded-2xl border border-line bg-white shadow-card p-5">
+        <section className="space-y-3 rounded-2xl border border-line bg-white shadow-card p-4 sm:p-5">
           <div className="flex items-center gap-2">
             <h2 className="mr-auto text-lg font-bold">{selected === 'all' ? 'Whole event' : formatDayKey(selected)}</h2>
             <Select className="w-auto" value={selected} onChange={(e) => setSelected(e.target.value)}>
@@ -212,7 +227,7 @@ function CashReconciliation({ days, defaultDay, eventId, readOnly }: { days: str
   }
 
   return (
-    <section className="space-y-3 rounded-2xl border border-line bg-white shadow-card p-5">
+    <section className="space-y-3 rounded-2xl border border-line bg-white shadow-card p-4 sm:p-5">
       <div className="flex items-center gap-2">
         <h2 className="mr-auto text-lg font-bold">End-of-day cash count</h2>
         <Select className="w-auto" value={day} onChange={(e) => setDay(e.target.value)}>
@@ -271,7 +286,7 @@ function ExportsSection({ from, to, eventId, eventName }: { from: string; to: st
     } catch (err) { toast(errorMessage(err), 'error') } finally { setBusy(null) }
   }
   return (
-    <section className="space-y-3 rounded-2xl border border-line bg-white shadow-card p-5">
+    <section className="space-y-3 rounded-2xl border border-line bg-white shadow-card p-4 sm:p-5">
       <h2 className="text-lg font-bold">Export & backup</h2>
       <p className="text-sm text-slate-600">CSV files open in Excel / Google Sheets. Sales exports cover {formatDayKey(from)} – {formatDayKey(to)}.</p>
       <div className="flex flex-wrap gap-2">

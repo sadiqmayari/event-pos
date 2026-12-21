@@ -72,7 +72,7 @@ export function ItemSalesReport({ days, eventId }: { days: string[]; eventId: st
   )
 
   return (
-    <section className="space-y-3 rounded-2xl border border-line bg-white shadow-card p-5">
+    <section className="space-y-3 rounded-2xl border border-line bg-white shadow-card p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-lg font-bold">Sales by item</h2>
         {sold.isFetching && <Spinner className="size-5 text-teal-700" />}

@@ -52,7 +52,7 @@ export function DiscountReasonsAdmin() {
       : `${r.kind === 'percent' ? 'percent' : 'Rs amount'}${r.default_value != null ? `, default ${r.kind === 'percent' ? `${r.default_value}%` : formatRs(r.default_value)}` : ''}${r.max_value != null ? `, max ${r.kind === 'percent' ? `${r.max_value}%` : formatRs(r.max_value)}` : ''}`
 
   return (
-    <section className="space-y-4 rounded-2xl border border-line bg-white shadow-card p-5">
+    <section className="space-y-4 rounded-2xl border border-line bg-white shadow-card p-4 sm:p-5">
       <h2 className="text-lg font-bold">Discount reasons</h2>
       <p className="text-sm text-slate-600">
         Discounts can only be given under one of these reasons, always with a note. Switch discounting on for a user on the <b>Staff</b> page (admins can always discount).
