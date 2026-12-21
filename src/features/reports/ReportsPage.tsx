@@ -9,6 +9,7 @@ import { eventDayKeys, formatDateTime, formatDayKey, localDateKey, userTimeZone 
 import { downloadFullBackup, exportSaleItems, exportSales, exportStockMovements } from './exports'
 import { CashierCashup } from './CashierCashup'
 import { ItemSalesReport } from './ItemSalesReport'
+import { DiscountsReport } from './DiscountsReport'
 import { useEventInView } from '../events/useEvents'
 import { EventPicker } from '../events/EventPicker'
 
@@ -150,6 +151,8 @@ export function ReportsPage() {
       </div>
 
       <ItemSalesReport key={`i-${eventId}`} days={days} eventId={eventId} />
+
+      <DiscountsReport key={`d-${eventId}`} days={days} eventId={eventId} />
 
       <CashierCashup key={`c-${eventId}`} days={days} eventId={eventId} readOnly={!isCurrent} />
 

@@ -6,6 +6,7 @@ export interface Profile {
   full_name: string
   role: Role
   active: boolean
+  can_discount?: boolean
   created_at: string
 }
 
@@ -86,6 +87,18 @@ export interface SaleItem {
   discount_value: number | null
   discount_amount: number
   line_total: number
+  discount_reason_name?: string | null
+  discount_note?: string | null
+}
+
+export interface DiscountReason {
+  id: string
+  name: string
+  kind: 'free' | 'percent' | 'amount'
+  default_value: number | null
+  max_value: number | null
+  applies_to: 'line' | 'bill' | 'both'
+  active: boolean
 }
 
 export interface Sale {
@@ -105,6 +118,8 @@ export interface Sale {
   bill_discount_type: 'amount' | 'percent' | null
   bill_discount_value: number | null
   bill_discount_amount: number
+  bill_discount_reason_name?: string | null
+  bill_discount_note?: string | null
   total: number
   payment_method: PaymentMethod
   cash_amount: number

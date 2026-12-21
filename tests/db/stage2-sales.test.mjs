@@ -12,6 +12,13 @@ const kurta = await prod('APP-001') // 2450, stock 40
 const mug = await prod('HOM-003')   // 550, stock 70
 const sandals = await prod('FTW-004') // 1150, stock 0
 
+// discounts need a reason + note, and the cashier needs permission (migration 011)
+const PCT = (await db.query(`insert into public.discount_reasons (name, kind, applies_to) values ('T-pct', 'percent', 'both') returning id`)).rows[0].id
+const AMT = (await db.query(`insert into public.discount_reasons (name, kind, applies_to) values ('T-amt', 'amount', 'both') returning id`)).rows[0].id
+await db.query(`update public.profiles set can_discount = true where id = $1`, [CASHIER])
+const pct = (v) => ({ discount_type: 'percent', discount_value: v, discount_reason_id: PCT, discount_note: 'test' })
+const amt = (v) => ({ discount_type: 'amount', discount_value: v, discount_reason_id: AMT, discount_note: 'test' })
+
 console.log('basic cash sale')
 const id1 = uuid()
 const s1 = await sale({
@@ -33,17 +40,17 @@ check('same invoice returned, no double stock', Number(again.invoice_no) === 1 &
 console.log('discounts + card + split')
 const s2 = await sale({
   id: uuid(), payment_method: 'card', card_ref: '4242',
-  bill_discount_type: 'amount', bill_discount_value: 100,
+  bill_discount_type: 'amount', bill_discount_value: 100, bill_discount_reason_id: AMT, bill_discount_note: 'test',
   items: [
-    { product_id: kurta.id, qty: 1, unit_price: 2450, discount_type: 'percent', discount_value: 10 }, // 245 off -> 2205
-    { product_id: mug.id, qty: 3, unit_price: 550, discount_type: 'amount', discount_value: 50 },    // 1650-50 = 1600
+    { product_id: kurta.id, qty: 1, unit_price: 2450, ...pct(10) }, // 245 off -> 2205
+    { product_id: mug.id, qty: 3, unit_price: 550, ...amt(50) },    // 1650-50 = 1600
   ],
 })
 check('line discounts 295, subtotal (gross) 4100, total 3705', s2.line_discount_total === 295 && s2.subtotal === 4100 && s2.bill_discount_amount === 100 && s2.total === 3705, JSON.stringify(s2))
 check('card: card_amount = total, no cash', s2.card_amount === 3705 && s2.cash_amount === 0 && s2.card_ref === '4242' && Number(s2.invoice_no) === 2)
 const s3 = await sale({
   id: uuid(), payment_method: 'split', card_amount: 2000, cash_received: 1000,
-  bill_discount_type: 'percent', bill_discount_value: 5,
+  bill_discount_type: 'percent', bill_discount_value: 5, bill_discount_reason_id: PCT, bill_discount_note: 'test',
   items: [{ product_id: kurta.id, qty: 1, unit_price: 2450 }], // 2450 - 123 (5% rounded) = 2327; cash part 327
 })
 check('split: total 2327, cash 327, change 673', s3.total === 2327 && s3.card_amount === 2000 && s3.cash_amount === 327 && s3.change_due === 673, JSON.stringify(s3))
@@ -61,8 +68,8 @@ check('failed sale left stock untouched', (await prod('APP-001')).stock_qty === 
 await expectErr('price changed detected', /PRICE_CHANGED/, () => sale({ id: uuid(), payment_method: 'card', items: [{ product_id: mug.id, qty: 1, unit_price: 500 }] }))
 await expectErr('cash short', /INSUFFICIENT_PAYMENT/, () => sale({ id: uuid(), payment_method: 'cash', cash_received: 100, items: [{ product_id: mug.id, qty: 1, unit_price: 550 }] }))
 await expectErr('split card >= total', /INSUFFICIENT_PAYMENT/, () => sale({ id: uuid(), payment_method: 'split', card_amount: 550, items: [{ product_id: mug.id, qty: 1, unit_price: 550 }] }))
-await expectErr('discount > line', /INVALID_DISCOUNT/, () => sale({ id: uuid(), payment_method: 'card', items: [{ product_id: mug.id, qty: 1, unit_price: 550, discount_type: 'amount', discount_value: 600 }] }))
-await expectErr('percent > 100', /INVALID_DISCOUNT/, () => sale({ id: uuid(), payment_method: 'card', items: [{ product_id: mug.id, qty: 1, unit_price: 550, discount_type: 'percent', discount_value: 150 }] }))
+await expectErr('discount > line', /INVALID_DISCOUNT/, () => sale({ id: uuid(), payment_method: 'card', items: [{ product_id: mug.id, qty: 1, unit_price: 550, ...amt(600) }] }))
+await expectErr('percent > 100', /INVALID_DISCOUNT/, () => sale({ id: uuid(), payment_method: 'card', items: [{ product_id: mug.id, qty: 1, unit_price: 550, ...pct(150) }] }))
 await expectErr('empty cart', /EMPTY_CART/, () => sale({ id: uuid(), payment_method: 'card', items: [] }))
 await expectErr('zero qty', /INVALID_INPUT/, () => sale({ id: uuid(), payment_method: 'card', items: [{ product_id: mug.id, qty: 0 }] }))
 await expectErr('anon cannot sell', /permission denied/, () => as(db, null, `select public.create_sale('{}'::jsonb)`))

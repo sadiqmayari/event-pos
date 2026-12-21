@@ -21,7 +21,7 @@ export function StaffPage() {
     },
   })
 
-  async function update(p: Profile, patch: Partial<Pick<Profile, 'full_name' | 'role' | 'active'>>) {
+  async function update(p: Profile, patch: Partial<Pick<Profile, 'full_name' | 'role' | 'active' | 'can_discount'>>) {
     setError(null)
     const { error } = await supabase.from('profiles').update(patch).eq('id', p.id)
     if (error) { setError(errorMessage(error)); return }
@@ -43,9 +43,9 @@ export function StaffPage() {
       {error && <ErrorBox>{error}</ErrorBox>}
       {staff.isLoading ? <Spinner /> : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-          <table className="w-full min-w-[640px]">
+          <table className="w-full min-w-[760px]">
             <thead className="bg-slate-50 text-left text-sm text-slate-600">
-              <tr><th className="px-4 py-3">Name (printed on receipts)</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Role</th><th className="px-4 py-3">Status</th></tr>
+              <tr><th className="px-4 py-3">Name (printed on receipts)</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Role</th><th className="px-4 py-3">Discounts</th><th className="px-4 py-3">Status</th></tr>
             </thead>
             <tbody>
               {(staff.data ?? []).map((p) => (
@@ -59,6 +59,14 @@ export function StaffPage() {
                       <option value="cashier">Cashier</option>
                       <option value="admin">Admin</option>
                     </Select>
+                  </td>
+                  <td className="px-4 py-2">
+                    {p.role === 'admin' ? <span className="text-sm text-slate-500">always</span> : (
+                      <label className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" className="size-5 accent-teal-700" checked={Boolean(p.can_discount)} onChange={(e) => void update(p, { can_discount: e.target.checked })} />
+                        Can give discounts
+                      </label>
+                    )}
                   </td>
                   <td className="px-4 py-2">
                     <Button size="sm" variant={p.active ? 'secondary' : 'success'} onClick={() => void update(p, { active: !p.active })}>

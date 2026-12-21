@@ -31,6 +31,7 @@ declare
   v_sale     jsonb;
   v_bill_t   text;
   v_bill_v   numeric;
+  v_pr       uuid := (select id from public.discount_reasons where name = 'PR' and active limit 1);
 begin
   select array_agg(id) into v_cashiers from public.profiles where active;
   if v_cashiers is null then
@@ -50,8 +51,10 @@ begin
     loop
       v_items := v_items || jsonb_build_object(
         'product_id', v_prod.id, 'qty', v_prod.qty,
-        'discount_type', case when v_prod.disc then 'percent' end,
-        'discount_value', case when v_prod.disc then 10 end);
+        'discount_type', case when v_prod.disc and v_pr is not null then 'percent' end,
+        'discount_value', case when v_prod.disc and v_pr is not null then 10 end,
+        'discount_reason_id', case when v_prod.disc and v_pr is not null then v_pr end,
+        'discount_note', case when v_prod.disc and v_pr is not null then 'test data' end);
       v_total := v_total + v_prod.price * v_prod.qty;
     end loop;
 
@@ -63,8 +66,7 @@ begin
     -- occasional bill discount
     v_bill_t := null; v_bill_v := null;
     if random() < 0.15 then
-      if random() < 0.5 then v_bill_t := 'percent'; v_bill_v := 5;
-      else v_bill_t := 'amount'; v_bill_v := 100; end if;
+      if v_pr is not null then v_bill_t := 'percent'; v_bill_v := 5; end if;
     end if;
 
     v_method := case when random() < 0.55 then 'cash' when random() < 0.8 then 'card' else 'split' end;
@@ -79,6 +81,8 @@ begin
         'id', gen_random_uuid(),
         'items', v_items,
         'bill_discount_type', v_bill_t, 'bill_discount_value', v_bill_v,
+        'bill_discount_reason_id', case when v_bill_t is not null then v_pr end,
+        'bill_discount_note', case when v_bill_t is not null then 'test data' end,
         'payment_method', v_method,
         'cash_received', v_received,          -- null = exact (split cash part / card)
         'card_amount', v_card,
@@ -86,7 +90,7 @@ begin
         'device_id', 'fake-generator',
         'client_tz', p_tz,
         'offline', true                       -- use the item prices as given (no PRICE_CHANGED check)
-      ), v_cashiers[1 + floor(random() * array_length(v_cashiers, 1))::int], v_at);
+      ), v_cashiers[1 + floor(random() * array_length(v_cashiers, 1))::int], v_at, false);
       v_made := v_made + 1;
     exception when others then
       -- e.g. a discount bigger than a cheap bill, or stock ran out mid-run: skip that one

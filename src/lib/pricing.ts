@@ -2,7 +2,8 @@
 // The server always recomputes; this is for display and early validation.
 
 export type DiscountType = 'amount' | 'percent'
-export interface Discount { type: DiscountType; value: number }
+/** A discount always carries the admin-defined reason it was given under, and a note. */
+export interface Discount { type: DiscountType; value: number; reasonId?: string; reasonName?: string; note?: string }
 
 export interface CartLine {
   product_id: string
@@ -67,5 +68,6 @@ export function computeTotals(lines: CartLine[], billDiscount: Discount | null):
 }
 
 export function describeDiscount(d: Discount): string {
-  return d.type === 'percent' ? `${d.value}% off` : `Rs ${d.value} off`
+  const what = d.type === 'percent' ? (d.value === 100 ? 'free' : `${d.value}% off`) : `Rs ${d.value} off`
+  return d.reasonName ? `${d.reasonName} · ${what}` : what
 }

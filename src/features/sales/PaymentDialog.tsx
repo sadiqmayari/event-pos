@@ -96,7 +96,7 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
     try {
       const temp = nextTempNo()
       const payload = buildPayload(saleId, lines, billDiscount, pay, { offline: true, temp_no: temp })
-      const preview = buildLocalSale(payload, totals, { id: session?.user.id ?? '', name: profile?.full_name ?? 'Cashier' })
+      const preview = buildLocalSale(payload, totals, { id: session?.user.id ?? '', name: profile?.full_name ?? 'Cashier' }, billDiscount?.reasonName)
       enqueueSale({ id: saleId, temp_no: temp, payload, preview })
       setNetworkDown(true)
       finish(preview)

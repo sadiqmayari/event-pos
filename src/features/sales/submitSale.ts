@@ -38,9 +38,13 @@ export function buildPayload(saleId: string, lines: CartLine[], billDiscount: Di
       unit_price: l.unit_price,
       discount_type: l.discount?.value ? l.discount.type : null,
       discount_value: l.discount?.value ? l.discount.value : null,
+      discount_reason_id: l.discount?.value ? l.discount.reasonId ?? null : null,
+      discount_note: l.discount?.value ? l.discount.note ?? null : null,
     })),
     bill_discount_type: billDiscount?.value ? billDiscount.type : null,
     bill_discount_value: billDiscount?.value ? billDiscount.value : null,
+    bill_discount_reason_id: billDiscount?.value ? billDiscount.reasonId ?? null : null,
+    bill_discount_note: billDiscount?.value ? billDiscount.note ?? null : null,
     payment_method: pay.method,
     cash_received: pay.method === 'card' ? null : pay.cashReceived,
     card_amount: pay.method === 'split' ? pay.cardAmount : null,
@@ -72,7 +76,7 @@ export async function submitSale(payload: ReturnType<typeof buildPayload>, timeo
 }
 
 /** The sale as the server would record it — used for the receipt of an offline (queued) sale. */
-export function buildLocalSale(payload: ReturnType<typeof buildPayload>, totals: Totals, cashier: { id: string; name: string }): Sale {
+export function buildLocalSale(payload: ReturnType<typeof buildPayload>, totals: Totals, cashier: { id: string; name: string }, billReasonName?: string): Sale {
   const now = payload.client_created_at
   const cash = payload.payment_method === 'cash' ? totals.total : payload.payment_method === 'split' ? totals.total - (payload.card_amount ?? 0) : 0
   const card = totals.total - cash
@@ -81,6 +85,7 @@ export function buildLocalSale(payload: ReturnType<typeof buildPayload>, totals:
     id: i + 1, product_id: l.product_id, name: l.name, sku: l.sku, category: null, unit_price: l.unit_price, qty: l.qty,
     discount_type: l.discountAmount > 0 ? l.discount!.type : null, discount_value: l.discountAmount > 0 ? l.discount!.value : null,
     discount_amount: l.discountAmount, line_total: l.lineTotal,
+    discount_reason_name: l.discountAmount > 0 ? l.discount?.reasonName ?? null : null, discount_note: l.discountAmount > 0 ? l.discount?.note ?? null : null,
   }))
   return {
     id: payload.id, event_id: payload.event_id ?? undefined, event_name: getCachedEvent()?.name ?? null,
@@ -91,6 +96,7 @@ export function buildLocalSale(payload: ReturnType<typeof buildPayload>, totals:
     bill_discount_type: totals.billDiscountAmount > 0 ? payload.bill_discount_type : null,
     bill_discount_value: totals.billDiscountAmount > 0 ? payload.bill_discount_value : null,
     bill_discount_amount: totals.billDiscountAmount, total: totals.total,
+    bill_discount_reason_name: totals.billDiscountAmount > 0 ? billReasonName ?? null : null,
     payment_method: payload.payment_method, cash_amount: cash, card_amount: card,
     cash_received: received, change_due: received == null ? 0 : Math.max(0, received - cash), card_ref: payload.card_ref,
     items_count: totals.itemsCount, status: 'completed', voided_at: null, voided_by: null, voided_by_name: null, void_reason: null,

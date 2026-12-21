@@ -14,6 +14,7 @@ import { getTransport, requestBluetooth, requestSerial, requestUsb, setTransport
 import { useSaveSettings, useSettings } from './useSettings'
 import { StationPicker, StationSetup } from '../receipts/StationPanel'
 import { useCurrentEvent } from '../events/useEvents'
+import { DiscountReasonsAdmin } from '../discounts/DiscountReasonsAdmin'
 
 export function SettingsPage() {
   const { isAdmin, profile } = useAuth()
@@ -150,6 +151,8 @@ export function SettingsPage() {
       </section>
 
       {isAdmin && cfg.connection !== 'station' && <StationSetup />}
+
+      {isAdmin && <DiscountReasonsAdmin />}
 
       {/* ---------------- receipt design (admin) ---------------- */}
       <section className="grid gap-6 rounded-2xl border border-slate-200 bg-white p-5 lg:grid-cols-[1fr_auto]">

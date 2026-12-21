@@ -30,7 +30,7 @@ export function buildReceipt(sale: Sale, settings: Settings, opts: { reprint?: b
     detail: `${i.qty} x ${formatRs(i.unit_price)}`,
     total: formatRs(i.line_total),
     discount: i.discount_amount > 0
-      ? `${i.discount_type === 'percent' ? `${Number(i.discount_value)}% off` : 'Discount'}  -${formatRs(i.discount_amount)}`
+      ? `${i.discount_reason_name ?? (i.discount_type === 'percent' ? `${Number(i.discount_value)}% off` : 'Discount')}  -${formatRs(i.discount_amount)}`
       : undefined,
   }))
 
@@ -38,7 +38,7 @@ export function buildReceipt(sale: Sale, settings: Settings, opts: { reprint?: b
   if (sale.line_discount_total > 0) totals.push({ label: 'Item discounts', value: `-${formatRs(sale.line_discount_total)}` })
   if (sale.bill_discount_amount > 0) {
     const pct = sale.bill_discount_type === 'percent' ? ` (${Number(sale.bill_discount_value)}%)` : ''
-    totals.push({ label: `Bill discount${pct}`, value: `-${formatRs(sale.bill_discount_amount)}` })
+    totals.push({ label: `Bill discount${sale.bill_discount_reason_name ? ` ${sale.bill_discount_reason_name}` : ''}${pct}`, value: `-${formatRs(sale.bill_discount_amount)}` })
   }
   totals.push({ label: 'TOTAL', value: formatRs(sale.total), bold: true, big: true })
 

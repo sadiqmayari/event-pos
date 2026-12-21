@@ -4,6 +4,7 @@ import { formatRs } from '../../lib/money'
 import { describeDiscount, type Totals } from '../../lib/pricing'
 import type { Product } from '../../lib/types'
 import { useCart } from './cartStore'
+import { useCanDiscount } from '../discounts/useDiscountReasons'
 
 export function CartPanel({ totals, productsById, onEditLine, onBillDiscount, onCharge }: {
   totals: Totals
@@ -13,6 +14,7 @@ export function CartPanel({ totals, productsById, onEditLine, onBillDiscount, on
   onCharge: () => void
 }) {
   const { setQty, clear, billDiscount } = useCart()
+  const canDiscount = useCanDiscount()
   const [confirmClear, setConfirmClear] = useState(false)
   const problems = totals.lines.filter((l) => {
     const p = productsById.get(l.product_id)
@@ -76,7 +78,7 @@ export function CartPanel({ totals, productsById, onEditLine, onBillDiscount, on
         <SumRow label="Subtotal" value={formatRs(totals.gross)} />
         {totals.lineDiscountTotal > 0 && <SumRow label="Item discounts" value={`− ${formatRs(totals.lineDiscountTotal)}`} />}
         <div className="flex items-center justify-between">
-          <button type="button" onClick={onBillDiscount} disabled={!totals.lines.length}
+          <button type="button" onClick={onBillDiscount} disabled={!totals.lines.length || !canDiscount} hidden={!canDiscount && !billDiscount}
             className="h-10 rounded-lg px-2 -ml-2 font-semibold text-teal-700 hover:bg-teal-50 disabled:text-slate-400">
             {billDiscount ? `Bill discount (${describeDiscount(billDiscount)})` : '+ Bill discount'}
           </button>

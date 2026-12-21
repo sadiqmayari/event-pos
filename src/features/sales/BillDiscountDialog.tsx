@@ -1,35 +1,28 @@
 import { useEffect, useState } from 'react'
 import { Button, Modal } from '../../components/ui'
-import { discountError, type DiscountType } from '../../lib/pricing'
 import { useCart } from './cartStore'
-import { DiscountEditor } from './DiscountEditor'
+import { useDiscountReasons } from '../discounts/useDiscountReasons'
+import { discountToDraft, draftToDiscount, ReasonDiscountEditor, type ReasonDraft } from './ReasonDiscountEditor'
 
 export function BillDiscountDialog({ open, subtotal, onClose }: { open: boolean; subtotal: number; onClose: () => void }) {
   const { billDiscount, setBillDiscount } = useCart()
-  const [type, setType] = useState<DiscountType>('percent')
-  const [value, setValue] = useState('')
+  const { data: reasons = [] } = useDiscountReasons()
+  const [draft, setDraft] = useState<ReasonDraft>({ reasonId: '', value: '', note: '' })
 
-  useEffect(() => {
-    if (!open) return
-    setType(billDiscount?.type ?? 'percent')
-    setValue(billDiscount?.value ? String(billDiscount.value) : '')
-  }, [open, billDiscount])
+  useEffect(() => { if (open) setDraft(discountToDraft(billDiscount)) }, [open, billDiscount])
 
-  const err = discountError(subtotal, { type, value: Number(value || 0) })
+  const { discount, error } = draftToDiscount(draft, reasons, subtotal)
 
   return (
-    <Modal open={open} onClose={onClose} title="Discount on whole bill" size="md"
+    <Modal open={open} onClose={onClose} title="Discount on whole bill" size="lg"
       footer={<>
         {billDiscount && (
           <Button variant="ghost" className="mr-auto text-rose-600" onClick={() => { setBillDiscount(null); onClose() }}>Remove discount</Button>
         )}
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button disabled={Boolean(err)} onClick={() => {
-          setBillDiscount(Number(value) > 0 ? { type, value: Number(value) } : null)
-          onClose()
-        }}>Apply</Button>
+        <Button disabled={Boolean(draft.reasonId) && Boolean(error)} onClick={() => { setBillDiscount(discount); onClose() }}>Apply</Button>
       </>}>
-      <DiscountEditor base={subtotal} type={type} value={value} onType={(t) => { setType(t); setValue('') }} onValue={setValue} />
+      <ReasonDiscountEditor reasons={reasons} where="bill" base={subtotal} draft={draft} onChange={setDraft} />
     </Modal>
   )
 }
