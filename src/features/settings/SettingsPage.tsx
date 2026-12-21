@@ -135,6 +135,15 @@ export function SettingsPage() {
               <ConnOption active={cfg.pageLength === 'receipt'} title="Fit page to receipt" note="For printers whose driver accepts any page size. Try it if receipts print tiny."
                 onClick={() => cfg.set({ pageLength: 'receipt' })} />
             </div>
+            <label className="mt-3 block">
+              <span className="mb-1 block text-sm font-medium text-slate-700">Print width</span>
+              <select className="h-12 rounded-xl border border-slate-300 bg-white px-3" value={cfg.printWidth ?? ''}
+                onChange={(e) => cfg.set({ printWidth: e.target.value ? Number(e.target.value) : null })}>
+                <option value="">Full ({cfg.paper === 80 ? 72 : 48} mm)</option>
+                {(cfg.paper === 80 ? [70, 68, 66, 64, 62, 60] : [46, 44, 42]).map((w) => <option key={w} value={w}>{w} mm</option>)}
+              </select>
+              <span className="mt-1 block text-xs text-slate-500">If the right side of receipts is cut off, choose a smaller width.</span>
+            </label>
           </div>
         )}
         <StationPicker />

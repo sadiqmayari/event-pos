@@ -23,6 +23,7 @@
   #root { display: none !important; }
   #print-root { position: static; left: auto; visibility: visible; margin: 0 auto; }
   #print-root .receipt { margin: 0 auto; }
+  #print-root .receipt-zoom, #print-root .receipt-zoom .receipt { margin: 0; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 

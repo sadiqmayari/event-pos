@@ -25,6 +25,9 @@ interface PrinterConfig {
   /** browser printing: 'printer' = use the paper set in the printer driver (roll; the receipt starts at the top
    *  and the driver stops after it), 'receipt' = tell Chrome a page exactly as long as the receipt */
   pageLength: 'printer' | 'receipt'
+  /** browser printing: shrink the receipt to this width (mm, left-aligned) for printers that print a narrower
+   *  strip than the driver says; null = full width (72 mm on 80 mm paper, 48 mm on 58 mm) */
+  printWidth: number | null
   /** characters per line for direct (ESC/POS) printing; null = default for the paper width */
   cols: number | null
   set: (patch: Partial<Omit<PrinterConfig, 'set'>>) => void
@@ -33,7 +36,7 @@ interface PrinterConfig {
 export const usePrinterConfig = create<PrinterConfig>()(
   persist(
     (set) => ({
-      paper: 80, connection: 'none', autoPrint: true, cols: null, pageLength: 'printer',
+      paper: 80, connection: 'none', autoPrint: true, cols: null, pageLength: 'printer', printWidth: null,
       stationId: null, stationName: null, stationEnabled: false, myStationId: null, myStationName: null,
       set: (patch) => set(patch),
     }),
