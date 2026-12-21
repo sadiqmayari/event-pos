@@ -6,12 +6,15 @@ import { errorMessage } from '../../lib/errors'
 import { useAuth } from '../../auth/AuthProvider'
 import { Badge, Button, ErrorBox, Input, Select, Spinner } from '../../components/ui'
 import { useToast } from '../../components/Toast'
+import { AddStaffDialog, SetPasswordDialog } from './StaffLoginDialogs'
 
 export function StaffPage() {
   const { profile: me, refreshProfile } = useAuth()
   const qc = useQueryClient()
   const toast = useToast()
   const [error, setError] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [pwFor, setPwFor] = useState<Profile | null>(null)
   const staff = useQuery({
     queryKey: ['profiles'],
     queryFn: async () => {
@@ -32,14 +35,11 @@ export function StaffPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4">
-      <h1 className="text-2xl font-bold">Staff</h1>
-      <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sky-900">
-        <p className="font-semibold">Adding a new staff member</p>
-        <p className="text-sm">
-          In Supabase open <b>Authentication → Users → Add user → Create new user</b>, enter their email and a password,
-          and tick “Auto confirm user”. They will appear here as a <b>cashier</b>. Promote them to admin below if needed.
-        </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="mr-auto text-2xl font-bold">Staff</h1>
+        <Button onClick={() => setAdding(true)}>+ Add staff member</Button>
       </div>
+      <p className="text-sm text-slate-600">Each person logs in with their own email and password. Deactivate someone to stop them logging in; their sales stay in the records.</p>
       {error && <ErrorBox>{error}</ErrorBox>}
       {staff.isLoading ? <Spinner /> : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
@@ -79,6 +79,7 @@ export function StaffPage() {
                       {p.active ? 'Deactivate' : 'Activate'}
                     </Button>
                     {!p.active && <Badge tone="red" className="ml-2">inactive</Badge>}
+                    <Button size="sm" variant="ghost" className="ml-1" onClick={() => setPwFor(p)}>Password…</Button>
                   </td>
                 </tr>
               ))}
@@ -86,6 +87,8 @@ export function StaffPage() {
           </table>
         </div>
       )}
+      <AddStaffDialog open={adding} onClose={() => setAdding(false)} onCreated={() => void qc.invalidateQueries({ queryKey: ['profiles'] })} />
+      <SetPasswordDialog staff={pwFor} onClose={() => setPwFor(null)} />
     </div>
   )
 }

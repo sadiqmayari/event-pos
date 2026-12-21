@@ -35,12 +35,15 @@ A point-of-sale PWA for a 4-day sales event. React + Vite + TypeScript + Tailwin
    15. `supabase/migrations/015_admin_sales_collected.sql`
    9. *(optional, sample data)* `supabase/seed.sql` adds 40 sample products.
    10. *(optional, after creating a staff user)* `supabase/fake_sales.sql` creates 50 fake sales over the last 4 days through the real sale logic. Run `supabase/reset_test_data.sql` **before the event** to delete all test sales, put the sold stock back, and restart invoice numbers at 1.
-4. **Create staff users:** open **Authentication → Users → Add user → Create new user**, enter an email and password, and tick *Auto confirm user*. Each new user gets a `profiles` row automatically, with the role **cashier**.
+4. **Create your own login (first admin only):** open **Authentication → Users → Add user → Create new user**, enter an email and password, and tick *Auto confirm user*. Each new user gets a `profiles` row automatically, with the role **cashier**. Everyone after you is added from the app (step 6).
 5. **Make yourself admin** by running this once in the SQL Editor (use your email):
    ```sql
    update public.profiles set role = 'admin' where email = 'you@example.com';
    ```
    After that, manage roles from the app's **Staff** page.
+6. **Deploy the `staff-admin` Edge Function** so admins can add staff from the app. In Supabase open **Edge Functions → Deploy a new function → Via Editor**, name it `staff-admin`, paste `supabase/functions/staff-admin/index.ts` and deploy. Then, in the function's **Settings**, turn **Verify JWT with legacy secret** off and save (the function checks the caller is an active admin itself). With the CLI: `supabase functions deploy staff-admin --no-verify-jwt`.
+
+   Now **Staff → + Add staff member** creates a login (name, email, password, role, discount and collect ticks), and **Password…** on any row sets a new password for someone who forgot theirs. The server key stays inside Supabase; the browser never sees it. Both actions are written to `audit_log`.
 
 ## 2. Configure environment variables
 
@@ -80,7 +83,7 @@ npm run test:db    # database tests (in-memory Postgres; no Supabase needed)
 6. **CSV import:** click *Download template*, edit the file, then import it. Rows with problems are highlighted, and nothing is imported until every row is valid. Choose whether the stock column *replaces* or *adds to* current stock.
 7. **Export CSV:** downloads the current stock list.
 8. **Roles:** create a second user (a cashier) and log in as them in a private window. The cashier sees Stock as read-only, with no Add, Import, Edit or Adjust buttons, and has no Reports or Staff tabs.
-9. **Staff page:** change a name (it's printed on receipts), promote, or deactivate someone. A deactivated user is locked out at once. You can't demote the last admin.
+9. **Staff page:** add a staff member with **+ Add staff member** and log in as them. Change a name (it's printed on receipts), promote, or deactivate someone. A deactivated user is locked out at once. You can't demote the last admin.
 
 ## 5. Testing Stage 2: the sales screen
 
