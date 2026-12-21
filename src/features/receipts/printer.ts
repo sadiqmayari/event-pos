@@ -22,6 +22,9 @@ interface PrinterConfig {
   myStationId: string | null
   myStationName: string | null
   autoPrint: boolean
+  /** browser printing: 'printer' = use the paper set in the printer driver (roll; the receipt starts at the top
+   *  and the driver stops after it), 'receipt' = tell Chrome a page exactly as long as the receipt */
+  pageLength: 'printer' | 'receipt'
   /** characters per line for direct (ESC/POS) printing; null = default for the paper width */
   cols: number | null
   set: (patch: Partial<Omit<PrinterConfig, 'set'>>) => void
@@ -30,7 +33,7 @@ interface PrinterConfig {
 export const usePrinterConfig = create<PrinterConfig>()(
   persist(
     (set) => ({
-      paper: 80, connection: 'none', autoPrint: true, cols: null,
+      paper: 80, connection: 'none', autoPrint: true, cols: null, pageLength: 'printer',
       stationId: null, stationName: null, stationEnabled: false, myStationId: null, myStationName: null,
       set: (patch) => set(patch),
     }),
@@ -76,7 +79,7 @@ export function browserPrint(doc: ReceiptDoc, paper: 58 | 80): Promise<void> {
     requestAnimationFrame(() => requestAnimationFrame(async () => {
       const imgs = Array.from(document.querySelectorAll<HTMLImageElement>('#print-root img'))
       await Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => { i.onload = r; i.onerror = r }))))
-      setPrintPageSize(paper)
+      setPrintPageSize(paper, usePrinterConfig.getState().pageLength)
       let finished = false
       const done = () => {
         if (finished) return
@@ -95,15 +98,21 @@ export function browserPrint(doc: ReceiptDoc, paper: 58 | 80): Promise<void> {
 }
 
 /**
- * Tell the browser the exact paper size: roll width × the receipt's real height.
- * Without this Chrome lays the receipt out on an A4/Letter page; the thermal driver then
- * shrinks that whole page onto the roll (tiny, faint text) and feeds a page-length of blank paper.
+ * Page size for browser printing.
+ * 'receipt': roll width × the receipt's real height. Good for drivers that accept any page size; without it Chrome
+ *   lays the receipt out on A4/Letter and the driver shrinks that page onto the roll.
+ * 'printer': no size, so Chrome uses the paper chosen in the driver (e.g. Black Copper's 72 × 3276 mm roll). Drivers
+ *   that only offer fixed sizes otherwise get the short receipt page placed inside their long page (blank paper,
+ *   receipt at the end).
  */
-export function setPrintPageSize(paper: 58 | 80): string {
-  const el = document.querySelector<HTMLElement>('#print-root .receipt')
-  const px = el ? el.getBoundingClientRect().height : 0
-  const heightMm = Math.max(40, Math.ceil((px * 25.4) / 96) + 6) // + a little bottom margin before the cut
-  const css = `@page { size: ${paper}mm ${heightMm}mm; margin: 0; }`
+export function setPrintPageSize(paper: 58 | 80, mode: 'printer' | 'receipt' = 'receipt'): string {
+  let css = '@page { margin: 0; }'
+  if (mode === 'receipt') {
+    const el = document.querySelector<HTMLElement>('#print-root .receipt')
+    const px = el ? el.getBoundingClientRect().height : 0
+    const heightMm = Math.max(40, Math.ceil((px * 25.4) / 96) + 6) // + a little bottom margin before the cut
+    css = `@page { size: ${paper}mm ${heightMm}mm; margin: 0; }`
+  }
   let style = document.getElementById('receipt-page-size') as HTMLStyleElement | null
   if (!style) {
     style = document.createElement('style')

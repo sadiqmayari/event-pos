@@ -126,6 +126,17 @@ export function SettingsPage() {
               : 'Saved, not connected right now — the app reconnects automatically when it can, otherwise press the button above again.'}
           </p>
         </div>
+        {cfg.connection === 'none' && (
+          <div>
+            <div className="mb-1 text-sm font-medium text-slate-700">Page length (browser printing)</div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <ConnOption active={cfg.pageLength !== 'receipt'} title="Printer's roll paper" note="Recommended (Black Copper). The receipt starts at the top and the printer stops after it."
+                onClick={() => cfg.set({ pageLength: 'printer' })} />
+              <ConnOption active={cfg.pageLength === 'receipt'} title="Fit page to receipt" note="For printers whose driver accepts any page size. Try it if receipts print tiny."
+                onClick={() => cfg.set({ pageLength: 'receipt' })} />
+            </div>
+          </div>
+        )}
         <StationPicker />
         {cfg.connection !== 'none' && cfg.connection !== 'station' && (
           <div className="flex flex-wrap items-end gap-3 rounded-xl bg-slate-50 p-3">
