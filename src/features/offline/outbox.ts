@@ -95,6 +95,9 @@ export function setNetworkDown(down: boolean) {
 /** Units of each product sold offline and not yet synced — subtract from server stock. */
 export function pendingQtyByProduct(items: OutboxItem[]): Map<string, number> {
   const m = new Map<string, number>()
-  for (const it of items) for (const l of it.payload.items) m.set(l.product_id, (m.get(l.product_id) ?? 0) + l.qty)
+  for (const it of items) for (const l of it.payload.items) {
+    if ('components' in l && l.components) for (const c of l.components) m.set(c.product_id, (m.get(c.product_id) ?? 0) + c.qty * l.qty)
+    else m.set(l.product_id, (m.get(l.product_id) ?? 0) + l.qty)
+  }
   return m
 }

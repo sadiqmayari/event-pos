@@ -3,7 +3,9 @@ import { Button, cx, EmptyState, ErrorBox, Input, Spinner } from '../../componen
 import { useToast } from '../../components/Toast'
 import { errorMessage } from '../../lib/errors'
 import { computeTotals } from '../../lib/pricing'
-import type { Product } from '../../lib/types'
+import type { Bundle, Product } from '../../lib/types'
+import { bundleAvailable, bundleListPrice, cartProductUsage, useBundles } from '../bundles/useBundles'
+import { BundleTiles, type BundleTile } from './BundleTiles'
 import { useProducts } from '../products/useProducts'
 import { useCart } from './cartStore'
 import { pendingQtyByProduct, useOutbox } from '../offline/outbox'
@@ -28,7 +30,8 @@ export function SalesPage() {
     const pending = pendingQtyByProduct(outbox)
     return pending.size ? serverProducts.map((p) => ({ ...p, stock_qty: p.stock_qty - (pending.get(p.id) ?? 0) })) : serverProducts
   }, [serverProducts, outbox])
-  const { lines, billDiscount, add, setQty, remove, setPrice } = useCart()
+  const { lines, billDiscount, add, addBundle, setQty, remove, setPrice } = useCart()
+  const { bundles } = useBundles()
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
@@ -49,29 +52,76 @@ export function SalesPage() {
 
   const productsById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
   const totals = useMemo(() => computeTotals(lines, billDiscount), [lines, billDiscount])
-  const inCart = useMemo(() => new Map(lines.map((l) => [l.product_id, l.qty])), [lines])
+  // units of each product the cart already uses (loose items + bundle components)
+  const usage = useMemo(() => cartProductUsage(lines), [lines])
+  const bundlesById = useMemo(() => new Map(bundles.map((b) => [b.id, b])), [bundles])
+
+  // the most each cart line may have, given stock and everything else in the cart
+  const maxQty = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const l of lines) {
+      if (l.bundle) {
+        const b = bundlesById.get(l.product_id)
+        const without = new Map(usage)
+        for (const c of l.bundle.components) without.set(c.product_id, (without.get(c.product_id) ?? 0) - c.qty * l.qty)
+        m.set(l.product_id, b && b.active ? bundleAvailable(b, productsById, without) : 0)
+      } else {
+        const p = productsById.get(l.product_id)
+        m.set(l.product_id, p && p.active ? p.stock_qty - ((usage.get(p.id) ?? 0) - l.qty) : 0)
+      }
+    }
+    return m
+  }, [lines, usage, bundlesById, productsById])
+
+  const BUNDLES = '\u0000bundles'
+  const bundleTiles: BundleTile[] = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (category && category !== BUNDLES) return []
+    return bundles
+      .filter((b) => b.active && (!q || b.name.toLowerCase().includes(q) || (b.sku ?? '').toLowerCase().includes(q)))
+      .map((b) => ({
+        bundle: b,
+        list: bundleListPrice(b, productsById),
+        available: bundleAvailable(b, productsById, usage),
+        inCart: lines.find((l) => l.product_id === b.id)?.qty ?? 0,
+        contents: b.bundle_items.map((i) => `${i.qty}× ${productsById.get(i.product_id)?.name ?? '?'}`).join(', '),
+      }))
+  }, [bundles, search, category, productsById, usage, lines, BUNDLES])
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase()
+    if (category === BUNDLES) return []
     return products.filter((p) => p.active
       && (!category || p.category === category)
       && (!q || p.name.toLowerCase().includes(q) || (p.sku ?? '').toLowerCase().includes(q)))
-  }, [products, search, category])
+  }, [products, search, category, BUNDLES])
 
   // Keep cart prices in step with live price changes from the admin.
   useEffect(() => {
     if (payOpen) return
     for (const l of lines) {
-      const p = productsById.get(l.product_id)
+      const p = l.bundle ? bundlesById.get(l.product_id) : productsById.get(l.product_id)
       if (p && p.price !== l.unit_price) {
         setPrice(l.product_id, p.price)
         toast(`Price of ${p.name} changed to Rs ${p.price.toLocaleString('en-US')}`, 'info')
       }
     }
-  }, [productsById, lines, payOpen, setPrice, toast])
+  }, [productsById, bundlesById, lines, payOpen, setPrice, toast])
+
+  function addBundle_(b: Bundle) {
+    const components = b.bundle_items.map((i) => {
+      const p = productsById.get(i.product_id)
+      return { product_id: i.product_id, name: p?.name ?? '?', qty: i.qty, unit_price: p?.price ?? 0 }
+    })
+    const r = addBundle(b, { components }, bundleAvailable(b, productsById, usage))
+    if (r === 'out') toast(`${b.name}: not enough stock`, 'error')
+    else if (r === 'max') toast(`No more ${b.name} — stock is used up`, 'error')
+  }
 
   function addProduct(p: Product) {
-    const r = add(p)
+    // stock already taken by bundles in the cart counts too
+    const taken = (usage.get(p.id) ?? 0) - (lines.find((l) => l.product_id === p.id)?.qty ?? 0)
+    const r = add(taken > 0 ? { ...p, stock_qty: p.stock_qty - taken } : p)
     if (r === 'out') toast(`${p.name} is out of stock`, 'error')
     else if (r === 'max') toast(`Only ${p.stock_qty} ${p.name} in stock`, 'error')
   }
@@ -81,6 +131,8 @@ export function SalesPage() {
     if (e.key !== 'Enter') return
     const q = search.trim().toLowerCase()
     if (!q) return
+    const exactBundle = bundles.find((b) => b.active && b.sku?.toLowerCase() === q)
+    if (exactBundle) { addBundle_(exactBundle); setSearch(''); return }
     const exact = products.find((p) => p.active && p.sku?.toLowerCase() === q)
     const target = exact ?? (visible.length === 1 ? visible[0] : null)
     if (target) {
@@ -117,11 +169,11 @@ export function SalesPage() {
             </Button>
           </div>
           <div className="flex gap-2 overflow-x-auto pb-1">
-            {['', ...categories].map((c) => (
+            {['', ...(bundles.some((b) => b.active) ? [BUNDLES] : []), ...categories].map((c) => (
               <button key={c || 'all'} type="button" onClick={() => setCategory(c)}
                 className={cx('h-11 shrink-0 rounded-full px-4 font-semibold whitespace-nowrap',
-                  category === c ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200')}>
-                {c || 'All'}
+                  category === c ? 'bg-slate-900 text-white' : c === BUNDLES ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300' : 'bg-white text-slate-700 ring-1 ring-slate-200')}>
+                {c === BUNDLES ? 'Bundles' : c || 'All'}
               </button>
             ))}
           </div>
@@ -129,7 +181,10 @@ export function SalesPage() {
         <div className="min-h-0 flex-1 overflow-y-auto">
           {isLoading ? <div className="grid place-items-center p-10 text-teal-700"><Spinner className="size-10" /></div>
             : products.length === 0 ? <div className="p-6"><EmptyState title="No products yet">Add products on the Stock page.</EmptyState></div>
-            : <ProductGrid products={visible} inCart={inCart} onAdd={addProduct} />}
+            : <>
+              <BundleTiles tiles={bundleTiles} onAdd={addBundle_} />
+              <ProductGrid products={visible} inCart={usage} onAdd={addProduct} />
+            </>}
         </div>
       </section>
 
@@ -141,7 +196,7 @@ export function SalesPage() {
         <div className="flex w-full flex-col">
           <button type="button" className="h-11 bg-slate-100 font-semibold lg:hidden" onClick={() => setCartOpenMobile(false)}>▼ Back to products</button>
           <div className="min-h-0 flex-1">
-            <CartPanel totals={totals} productsById={productsById}
+            <CartPanel totals={totals} maxQty={maxQty}
               onEditLine={setEditing} onBillDiscount={() => setBillOpen(true)} onCharge={() => setPayOpen(true)} />
           </div>
         </div>
@@ -153,18 +208,22 @@ export function SalesPage() {
         </button>
       )}
 
-      <LineEditDialog productId={editing} maxQty={editing ? productsById.get(editing)?.stock_qty ?? 0 : 0} onClose={() => setEditing(null)} />
+      <LineEditDialog productId={editing} maxQty={editing ? maxQty.get(editing) ?? 0 : 0} onClose={() => setEditing(null)} />
       <BillDiscountDialog open={billOpen} subtotal={totals.subtotal} onClose={() => setBillOpen(false)} />
       <PaymentDialog
         open={payOpen}
         totals={totals}
         onClose={() => { setPayOpen(false); setCartOpenMobile(false); setTimeout(() => searchRef.current?.focus(), 50) }}
         onFixStock={(shortages) => {
-          for (const s of shortages) (s.available > 0 ? setQty(s.product_id, s.available) : remove(s.product_id))
-          toast('Cart updated to match available stock', 'info')
+          let bundleHit = false
+          for (const s of shortages) {
+            if (lines.some((l) => l.product_id === s.product_id)) (s.available > 0 ? setQty(s.product_id, s.available) : remove(s.product_id))
+            else bundleHit = true
+          }
+          toast(bundleHit ? 'Some bundle items are short — check the bundles in the cart' : 'Cart updated to match available stock', 'info')
         }}
         onFixPrices={(changes) => {
-          for (const c of changes) setPrice(c.product_id, c.new_price)
+          for (const c of changes) setPrice(c.bundle_id ?? c.product_id, c.new_price)
           toast('Prices updated — please check the new total', 'info')
         }}
       />

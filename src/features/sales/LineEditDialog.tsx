@@ -52,7 +52,11 @@ export function LineEditDialog({ productId, maxQty, onClose }: { productId: stri
             </div>
           </div>
         </div>
-        {canDiscount ? (
+        {line.bundle ? (
+          <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+            Bundle: {line.bundle.components.map((c) => `${c.qty}× ${c.name}`).join(', ')}. Bundles are sold at their bundle price (no item discounts); a whole-bill discount still applies.
+          </div>
+        ) : canDiscount ? (
           <div>
             <div className="mb-2 text-sm font-medium text-slate-600">Discount on this item</div>
             <ReasonDiscountEditor reasons={reasons} where="line" base={gross} draft={draft} onChange={setDraft} />

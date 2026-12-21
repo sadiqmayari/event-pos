@@ -89,6 +89,22 @@ export interface SaleItem {
   line_total: number
   discount_reason_name?: string | null
   discount_note?: string | null
+  bundle_id?: string | null
+  bundle_name?: string | null
+  bundle_line_id?: string | null
+  bundle_price?: number | null
+  bundle_qty?: number | null
+}
+
+export interface BundleItem { product_id: string; qty: number }
+export interface Bundle {
+  id: string
+  event_id: string
+  name: string
+  sku: string | null
+  price: number
+  active: boolean
+  bundle_items: BundleItem[]
 }
 
 export interface DiscountReason {

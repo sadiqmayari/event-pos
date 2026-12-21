@@ -112,6 +112,7 @@ export async function receiptToEscPos(doc: ReceiptDoc, paper: 58 | 80, cols?: nu
   for (const it of doc.items) {
     p.bold(true).wrapped(it.name).bold(false)
     p.row(`  ${it.detail}`, it.total)
+    for (const c of it.components ?? []) p.wrapped(`   - ${c}`)
     if (it.discount) p.line(`  ${it.discount}`)
   }
   p.rule()

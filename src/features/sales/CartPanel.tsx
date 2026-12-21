@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { Badge, Button, cx } from '../../components/ui'
 import { formatRs } from '../../lib/money'
 import { describeDiscount, type Totals } from '../../lib/pricing'
-import type { Product } from '../../lib/types'
 import { useCart } from './cartStore'
 import { useCanDiscount } from '../discounts/useDiscountReasons'
 
-export function CartPanel({ totals, productsById, onEditLine, onBillDiscount, onCharge }: {
+export function CartPanel({ totals, maxQty, onEditLine, onBillDiscount, onCharge }: {
   totals: Totals
-  productsById: Map<string, Product>
+  /** most each line may have (stock, minus what the rest of the cart uses) */
+  maxQty: Map<string, number>
   onEditLine: (productId: string) => void
   onBillDiscount: () => void
   onCharge: () => void
@@ -16,10 +16,7 @@ export function CartPanel({ totals, productsById, onEditLine, onBillDiscount, on
   const { setQty, clear, billDiscount } = useCart()
   const canDiscount = useCanDiscount()
   const [confirmClear, setConfirmClear] = useState(false)
-  const problems = totals.lines.filter((l) => {
-    const p = productsById.get(l.product_id)
-    return !p || !p.active || p.stock_qty < l.qty
-  })
+  const problems = totals.lines.filter((l) => (maxQty.get(l.product_id) ?? 0) < l.qty)
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-white">
@@ -43,18 +40,21 @@ export function CartPanel({ totals, productsById, onEditLine, onBillDiscount, on
         ) : (
           <ul className="divide-y divide-slate-100">
             {totals.lines.map((l) => {
-              const p = productsById.get(l.product_id)
-              const stock = p?.stock_qty ?? 0
-              const short = !p || !p.active || stock < l.qty
+              const stock = maxQty.get(l.product_id) ?? 0
+              const short = stock < l.qty
               return (
                 <li key={l.product_id} className={cx('flex items-center gap-2 px-3 py-2', short && 'bg-rose-50')}>
                   <button type="button" onClick={() => onEditLine(l.product_id)} className="min-w-0 flex-1 text-left">
-                    <div className="truncate font-semibold">{l.name}</div>
+                    <div className="truncate font-semibold">
+                      {l.bundle && <span className="mr-1 rounded bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold text-amber-950">BUNDLE</span>}
+                      {l.name}
+                    </div>
+                    {l.bundle && <div className="truncate text-xs text-slate-500">{l.bundle.components.map((c) => `${c.qty * l.qty}× ${c.name}`).join(', ')}</div>}
                     <div className="text-sm text-slate-500">
                       {formatRs(l.unit_price)} × {l.qty}
                       {l.discount?.value ? <Badge tone="teal" className="ml-2">{describeDiscount(l.discount)}</Badge> : null}
                     </div>
-                    {short && <div className="text-xs font-semibold text-rose-700">{!p || !p.active ? 'No longer for sale' : `Only ${stock} left in stock`}</div>}
+                    {short && <div className="text-xs font-semibold text-rose-700">{stock <= 0 ? 'Not available any more' : `Only ${stock} available`}</div>}
                   </button>
                   <div className="flex items-center">
                     <button type="button" aria-label="Decrease" onClick={() => setQty(l.product_id, l.qty - 1)}

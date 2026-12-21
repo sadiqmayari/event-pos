@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { CartLine, Discount } from '../../lib/pricing'
-import type { Product } from '../../lib/types'
+import type { CartBundle, CartLine, Discount } from '../../lib/pricing'
+import type { Bundle, Product } from '../../lib/types'
 
 interface CartState {
   lines: CartLine[]
@@ -14,6 +14,8 @@ interface CartState {
   pendingSaleId: string | null
 
   add: (p: Product) => 'added' | 'max' | 'out'
+  /** available = how many more of this bundle stock allows right now */
+  addBundle: (b: Bundle, bundle: CartBundle, available: number) => 'added' | 'max' | 'out'
   setQty: (productId: string, qty: number) => void
   remove: (productId: string) => void
   setLineDiscount: (productId: string, d: Discount | null) => void
@@ -39,6 +41,17 @@ export const useCart = create<CartState>()(
           lines: existing
             ? s.lines.map((l) => (l.product_id === p.id ? { ...l, qty: l.qty + 1 } : l))
             : [...s.lines, { product_id: p.id, name: p.name, sku: p.sku, unit_price: p.price, qty: 1, discount: null }],
+        }))
+        return 'added'
+      },
+      addBundle: (b, bundle, available) => {
+        const existing = get().lines.find((l) => l.product_id === b.id)
+        if (available <= 0) return existing ? 'max' : 'out'
+        set((s) => ({
+          pendingSaleId: null,
+          lines: existing
+            ? s.lines.map((l) => (l.product_id === b.id ? { ...l, qty: l.qty + 1 } : l))
+            : [...s.lines, { product_id: b.id, name: b.name, sku: b.sku, unit_price: b.price, qty: 1, discount: null, bundle }],
         }))
         return 'added'
       },

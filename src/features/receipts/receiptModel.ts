@@ -4,7 +4,16 @@ import type { Sale, Settings } from '../../lib/types'
 import { getCachedEvent } from '../events/useEvents'
 
 export interface ReceiptRow { label: string; value: string; bold?: boolean; big?: boolean }
-export interface ReceiptItem { name: string; detail: string; total: string; discount?: string }
+export interface ReceiptItem {
+  name: string
+  detail: string
+  total: string
+  discount?: string
+  /** bundle only: component lines printed indented under the bundle */
+  components?: string[]
+  lineTotal?: number
+  saving?: number
+}
 
 /** Everything printed on a receipt, independent of how it is printed. */
 export interface ReceiptDoc {
@@ -25,17 +34,54 @@ export interface ReceiptDoc {
 const splitLines = (s: string) => s.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
 
 export function buildReceipt(sale: Sale, settings: Settings, opts: { reprint?: boolean; test?: boolean } = {}): ReceiptDoc {
-  const items: ReceiptItem[] = (sale.items ?? []).map((i) => ({
-    name: i.name,
-    detail: `${i.qty} x ${formatRs(i.unit_price)}`,
-    total: formatRs(i.line_total),
-    discount: i.discount_amount > 0
-      ? `${i.discount_reason_name ?? (i.discount_type === 'percent' ? `${Number(i.discount_value)}% off` : 'Discount')}  -${formatRs(i.discount_amount)}`
-      : undefined,
-  }))
+  // Bundle components share a bundle_line_id: print them as one bundle line
+  // at the bundle price, with the components indented underneath.
+  const items: ReceiptItem[] = []
+  const bundleIndex = new Map<string, number>()
+  let bundleSaving = 0
+  for (const i of sale.items ?? []) {
+    if (i.bundle_line_id) {
+      bundleSaving += i.discount_amount
+      const at = bundleIndex.get(i.bundle_line_id)
+      const comp = `${i.qty} x ${i.name}`
+      if (at == null) {
+        bundleIndex.set(i.bundle_line_id, items.length)
+        items.push({
+          name: `${i.bundle_name ?? 'Bundle'} (bundle)`,
+          detail: `${i.bundle_qty ?? 1} x ${formatRs(i.bundle_price ?? 0)}`,
+          total: '',
+          lineTotal: i.line_total,
+          saving: i.discount_amount,
+          components: [comp],
+        })
+      } else {
+        const b = items[at]
+        b.lineTotal = (b.lineTotal ?? 0) + i.line_total
+        b.saving = (b.saving ?? 0) + i.discount_amount
+        b.components!.push(comp)
+      }
+      continue
+    }
+    items.push({
+      name: i.name,
+      detail: `${i.qty} x ${formatRs(i.unit_price)}`,
+      total: formatRs(i.line_total),
+      discount: i.discount_amount > 0
+        ? `${i.discount_reason_name ?? (i.discount_type === 'percent' ? `${Number(i.discount_value)}% off` : 'Discount')}  -${formatRs(i.discount_amount)}`
+        : undefined,
+    })
+  }
+  for (const it of items) {
+    if (!it.components) continue
+    it.total = formatRs(it.lineTotal ?? 0)
+    if ((it.saving ?? 0) > 0) it.discount = `You save ${formatRs(it.saving!)}`
+  }
 
-  const totals: ReceiptRow[] = [{ label: `Subtotal (${sale.items_count} item${sale.items_count === 1 ? '' : 's'})`, value: formatRs(sale.subtotal) }]
-  if (sale.line_discount_total > 0) totals.push({ label: 'Item discounts', value: `-${formatRs(sale.line_discount_total)}` })
+  // Bundle savings are already inside the bundle price, so the subtotal
+  // starts from bundle prices and "Item discounts" covers only real discounts.
+  const itemDiscounts = sale.line_discount_total - bundleSaving
+  const totals: ReceiptRow[] = [{ label: `Subtotal (${sale.items_count} item${sale.items_count === 1 ? '' : 's'})`, value: formatRs(sale.subtotal - bundleSaving) }]
+  if (itemDiscounts > 0) totals.push({ label: 'Item discounts', value: `-${formatRs(itemDiscounts)}` })
   if (sale.bill_discount_amount > 0) {
     const pct = sale.bill_discount_type === 'percent' ? ` (${Number(sale.bill_discount_value)}%)` : ''
     totals.push({ label: `Bill discount${sale.bill_discount_reason_name ? ` ${sale.bill_discount_reason_name}` : ''}${pct}`, value: `-${formatRs(sale.bill_discount_amount)}` })

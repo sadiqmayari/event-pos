@@ -15,7 +15,7 @@ export interface PaymentInput {
 }
 
 export interface StockShortage { product_id: string; name: string; requested: number; available: number }
-export interface PriceChange { product_id: string; name: string; old_price: number; new_price: number }
+export interface PriceChange { product_id: string; bundle_id?: string; name: string; old_price: number; new_price: number }
 
 export type SubmitResult =
   | { ok: true; sale: Sale }
@@ -32,7 +32,11 @@ export function buildPayload(saleId: string, lines: CartLine[], billDiscount: Di
     device_id: getDeviceId(),
     client_created_at: new Date().toISOString(),
     client_tz: userTimeZone,
-    items: lines.map((l) => ({
+    items: lines.map((l) => l.bundle ? {
+      // the server expands a bundle into its products; components are kept for offline stock counting
+      bundle_id: l.product_id, qty: l.qty, unit_price: l.unit_price,
+      components: l.bundle.components.map((c) => ({ product_id: c.product_id, qty: c.qty })),
+    } : ({
       product_id: l.product_id,
       qty: l.qty,
       unit_price: l.unit_price,
@@ -81,27 +85,52 @@ export function buildLocalSale(payload: ReturnType<typeof buildPayload>, totals:
   const cash = payload.payment_method === 'cash' ? totals.total : payload.payment_method === 'split' ? totals.total - (payload.card_amount ?? 0) : 0
   const card = totals.total - cash
   const received = payload.payment_method === 'card' ? null : payload.cash_received ?? cash
-  const items: SaleItem[] = totals.lines.map((l, i) => ({
-    id: i + 1, product_id: l.product_id, name: l.name, sku: l.sku, category: null, unit_price: l.unit_price, qty: l.qty,
-    discount_type: l.discountAmount > 0 ? l.discount!.type : null, discount_value: l.discountAmount > 0 ? l.discount!.value : null,
-    discount_amount: l.discountAmount, line_total: l.lineTotal,
-    discount_reason_name: l.discountAmount > 0 ? l.discount?.reasonName ?? null : null, discount_note: l.discountAmount > 0 ? l.discount?.note ?? null : null,
-  }))
+  const items: SaleItem[] = []
+  for (const l of totals.lines) {
+    if (l.bundle) { items.push(...expandBundle(l, items.length)); continue }
+    items.push({
+      id: items.length + 1, product_id: l.product_id, name: l.name, sku: l.sku, category: null, unit_price: l.unit_price, qty: l.qty,
+      discount_type: l.discountAmount > 0 ? l.discount!.type : null, discount_value: l.discountAmount > 0 ? l.discount!.value : null,
+      discount_amount: l.discountAmount, line_total: l.lineTotal,
+      discount_reason_name: l.discountAmount > 0 ? l.discount?.reasonName ?? null : null, discount_note: l.discountAmount > 0 ? l.discount?.note ?? null : null,
+    })
+  }
+  const gross = items.reduce((t, i) => t + i.unit_price * i.qty, 0)
+  const lineDisc = items.reduce((t, i) => t + i.discount_amount, 0)
   return {
     id: payload.id, event_id: payload.event_id ?? undefined, event_name: getCachedEvent()?.name ?? null,
     invoice_no: 0, temp_no: payload.temp_no, device_id: payload.device_id,
     created_at: now, client_created_at: now, client_tz: payload.client_tz,
     cashier_id: cashier.id, cashier_name: cashier.name,
-    subtotal: totals.gross, line_discount_total: totals.lineDiscountTotal,
+    subtotal: gross, line_discount_total: lineDisc,
     bill_discount_type: totals.billDiscountAmount > 0 ? payload.bill_discount_type : null,
     bill_discount_value: totals.billDiscountAmount > 0 ? payload.bill_discount_value : null,
     bill_discount_amount: totals.billDiscountAmount, total: totals.total,
     bill_discount_reason_name: totals.billDiscountAmount > 0 ? billReasonName ?? null : null,
     payment_method: payload.payment_method, cash_amount: cash, card_amount: card,
     cash_received: received, change_due: received == null ? 0 : Math.max(0, received - cash), card_ref: payload.card_ref,
-    items_count: totals.itemsCount, status: 'completed', voided_at: null, voided_by: null, voided_by_name: null, void_reason: null,
+    items_count: items.reduce((t, i) => t + i.qty, 0), status: 'completed', voided_at: null, voided_by: null, voided_by_name: null, void_reason: null,
     synced_from_offline: true, items,
   }
+}
+
+/** Same split as the server: bundle price shared over its items by list value, remainder on the last. */
+function expandBundle(l: Totals['lines'][number], startId: number): SaleItem[] {
+  const comps = [...l.bundle!.components].sort((a, b) => a.unit_price * a.qty - b.unit_price * b.qty || a.product_id.localeCompare(b.product_id))
+  const list = comps.reduce((t, c) => t + c.unit_price * c.qty * l.qty, 0)
+  const total = l.lineTotal
+  const lineId = crypto.randomUUID()
+  let left = total
+  return comps.map((c, i) => {
+    const g = c.unit_price * c.qty * l.qty
+    const lt = i === comps.length - 1 ? left : list ? Math.round((total * g) / list) : 0
+    left -= lt
+    return {
+      id: startId + i + 1, product_id: c.product_id, name: c.name, sku: null, category: null, unit_price: c.unit_price, qty: c.qty * l.qty,
+      discount_type: 'amount', discount_value: g - lt, discount_amount: g - lt, line_total: lt, discount_reason_name: 'Bundle', discount_note: null,
+      bundle_id: l.product_id, bundle_name: l.name, bundle_line_id: lineId, bundle_price: l.unit_price, bundle_qty: l.qty,
+    }
+  })
 }
 
 function withDetails(error: AppError): SubmitResult {

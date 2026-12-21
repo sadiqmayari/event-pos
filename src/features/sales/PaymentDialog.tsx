@@ -232,7 +232,7 @@ function ErrorView({ phase, onRetry, onBack, onFixStock, onFixPrices }: {
       {priceChanges && priceChanges.length > 0 && (
         <ul className="divide-y rounded-xl border border-slate-200">
           {priceChanges.map((c) => (
-            <li key={c.product_id} className="flex justify-between px-4 py-2">
+            <li key={c.bundle_id ?? c.product_id} className="flex justify-between px-4 py-2">
               <span className="font-medium">{c.name}</span>
               <span>{formatRs(c.old_price)} → <b>{formatRs(c.new_price)}</b></span>
             </li>

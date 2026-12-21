@@ -11,6 +11,7 @@ import { StockBadge } from './StockBadge'
 import { ProductFormDialog } from './ProductFormDialog'
 import { StockAdjustDialog } from './StockAdjustDialog'
 import { CsvImportDialog } from './CsvImportDialog'
+import { BundlesAdmin } from '../bundles/BundlesAdmin'
 
 type StockFilter = 'all' | 'low' | 'out' | 'inactive'
 
@@ -24,6 +25,7 @@ export function ProductsPage() {
   const [formOpen, setFormOpen] = useState(false)
   const [adjusting, setAdjusting] = useState<Product | null>(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [view, setView] = useState<'products' | 'bundles'>('products')
 
   const counts = useMemo(() => {
     const active = products.filter((p) => p.active)
@@ -54,10 +56,32 @@ export function ProductsPage() {
     }))))
   }
 
+  const tabs = isAdmin && (
+    <div className="flex rounded-xl border border-slate-300 bg-white p-1">
+      {(['products', 'bundles'] as const).map((v) => (
+        <button key={v} type="button" onClick={() => setView(v)}
+          className={cx('h-10 rounded-lg px-4 text-sm font-semibold capitalize', view === v ? 'bg-teal-700 text-white' : 'text-slate-600')}>
+          {v}
+        </button>
+      ))}
+    </div>
+  )
+
+  if (view === 'bundles') return (
+    <div className="mx-auto max-w-7xl space-y-4 p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="mr-auto text-2xl font-bold">Bundles</h1>
+        {tabs}
+      </div>
+      <BundlesAdmin />
+    </div>
+  )
+
   return (
     <div className="mx-auto max-w-7xl space-y-4 p-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-2xl font-bold">Products & stock</h1>
+        {tabs}
         <Button variant="secondary" onClick={exportStock} disabled={!products.length}>Export CSV</Button>
         {isAdmin && <>
           <Button variant="secondary" onClick={() => setImportOpen(true)}>Import CSV</Button>

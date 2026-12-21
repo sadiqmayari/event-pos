@@ -5,8 +5,12 @@ export type DiscountType = 'amount' | 'percent'
 /** A discount always carries the admin-defined reason it was given under, and a note. */
 export interface Discount { type: DiscountType; value: number; reasonId?: string; reasonName?: string; note?: string }
 
+/** A bundle line: product_id holds the bundle id; components are what it expands to. */
+export interface CartBundle { components: { product_id: string; name: string; qty: number; unit_price: number }[] }
+
 export interface CartLine {
   product_id: string
+  bundle?: CartBundle
   name: string
   sku: string | null
   unit_price: number

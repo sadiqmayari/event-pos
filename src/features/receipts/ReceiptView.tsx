@@ -21,6 +21,7 @@ export function ReceiptView({ doc, paper }: { doc: ReceiptDoc; paper: 58 | 80 })
         <div key={i} style={{ marginBottom: '1mm' }}>
           <div style={{ fontWeight: 700 }}>{it.name}</div>
           <Row r={{ label: `  ${it.detail}`, value: it.total }} />
+          {it.components?.map((c, j) => <div key={j} style={{ paddingLeft: '3ch' }}>- {c}</div>)}
           {it.discount && <div style={{ paddingLeft: '2ch' }}>{it.discount}</div>}
         </div>
       ))}
