@@ -7,6 +7,7 @@ import { ProductsPage } from './features/products/ProductsPage'
 import { StaffPage } from './features/staff/StaffPage'
 import { SalesPage } from './features/sales/SalesPage'
 import { HistoryPage } from './features/history/HistoryPage'
+import { EventsPage } from './features/events/EventsPage'
 import { ReportsPage } from './features/reports/ReportsPage'
 import { SettingsPage } from './features/settings/SettingsPage'
 import { PrintHost } from './features/receipts/PrintHost'
@@ -29,6 +30,7 @@ export default function App() {
             <Route path="history" element={<HistoryPage />} />
             <Route path="reports" element={<RequireRole role="admin"><ReportsPage /></RequireRole>} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="events" element={<RequireRole role="admin"><EventsPage /></RequireRole>} />
             <Route path="staff" element={<RequireRole role="admin"><StaffPage /></RequireRole>} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

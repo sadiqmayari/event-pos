@@ -52,7 +52,7 @@ with new_products as (
     ('STA-001', 'Notebook A5',                 'Stationery',   300, 90, 15),
     ('STA-002', 'Pen Set',                     'Stationery',   450, 60, 10),
     ('STA-003', 'Gift Wrap',                   'Stationery',   150, 120, 20)
-  on conflict (sku) do nothing
+  on conflict (event_id, sku) do nothing
   returning id, stock_qty
 )
 insert into public.stock_movements (product_id, delta, qty_after, type, reason)

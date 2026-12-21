@@ -9,6 +9,7 @@ import { errorMessage } from '../../lib/errors'
 import { formatRs } from '../../lib/money'
 import { downloadFile, toCsv } from '../../lib/csv'
 import { formatDayKey, formatTime, localDateKey, userTimeZone } from '../../lib/time'
+import { useCurrentEvent } from '../events/useEvents'
 
 export interface CashierRow {
   cashier_id: string; cashier_name: string; invoices: number; items: number; total: number; cash: number; card: number
@@ -22,11 +23,12 @@ interface Entry {
 const toNum = (r: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' && /^-?\d+$/.test(v) ? Number(v) : v]))
 
-export function useCashierSummary(day: string) {
+export function useCashierSummary(day: string, eventId: string | null) {
   return useQuery({
-    queryKey: ['sales', 'cashier-summary', day],
+    queryKey: ['sales', 'cashier-summary', eventId, day],
+    enabled: Boolean(eventId),
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('cashier_summary', { p_day: day, p_tz: userTimeZone })
+      const { data, error } = await supabase.rpc('cashier_summary', { p_day: day, p_tz: userTimeZone, p_event: eventId })
       if (error) throw error
       return (data as Record<string, unknown>[]).map(toNum) as unknown as CashierRow[]
     },
@@ -35,16 +37,17 @@ export function useCashierSummary(day: string) {
 }
 
 /** Admin: cash by cashier for a day — give floats, collect cash, see over/short. */
-export function CashierCashup({ days }: { days: string[] }) {
+export function CashierCashup({ days, eventId, readOnly }: { days: string[]; eventId: string | null; readOnly: boolean }) {
   const today = localDateKey()
   const [day, setDay] = useState(days.includes(today) ? today : days[days.length - 1])
-  const summary = useCashierSummary(day)
+  const summary = useCashierSummary(day, eventId)
   const [action, setAction] = useState<{ row: CashierRow; type: 'float' | 'collection' } | null>(null)
   const [showLog, setShowLog] = useState(false)
   const entries = useQuery({
-    queryKey: ['sales', 'cashier-entries', day],
+    queryKey: ['sales', 'cashier-entries', eventId, day],
+    enabled: Boolean(eventId),
     queryFn: async () => {
-      const { data, error } = await supabase.from('cashier_cash_entries').select('*').eq('day', day).order('created_at', { ascending: false })
+      const { data, error } = await supabase.from('cashier_cash_entries').select('*').eq('event_id', eventId!).eq('day', day).order('created_at', { ascending: false })
       if (error) throw error
       return (data as Record<string, unknown>[]).map(toNum) as unknown as Entry[]
     },
@@ -105,8 +108,8 @@ export function CashierCashup({ days }: { days: string[] }) {
                   {formatRs(r.outstanding)}
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">
-                  <Button size="sm" variant="ghost" onClick={() => setAction({ row: r, type: 'float' })}>Give float</Button>
-                  <Button size="sm" onClick={() => setAction({ row: r, type: 'collection' })}>Collect cash</Button>
+                  <Button size="sm" variant="ghost" disabled={readOnly} onClick={() => setAction({ row: r, type: 'float' })}>Give float</Button>
+                  <Button size="sm" disabled={readOnly} onClick={() => setAction({ row: r, type: 'collection' })}>Collect cash</Button>
                 </td>
               </tr>
             ))}
@@ -230,7 +233,8 @@ function CashDialog({ day, row, type, onClose }: { day: string; row: CashierRow;
 export function MyShiftCard() {
   const { profile } = useAuth()
   const today = localDateKey()
-  const { data } = useCashierSummary(today)
+  const { event } = useCurrentEvent()
+  const { data } = useCashierSummary(today, event?.id ?? null)
   const me = data?.find((r) => r.cashier_id === profile?.id)
   if (!me) return null
   return (

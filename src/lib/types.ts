@@ -9,8 +9,24 @@ export interface Profile {
   created_at: string
 }
 
+export interface EventRow {
+  id: string
+  name: string
+  start_date: string | null
+  days: number
+  status: 'open' | 'closed'
+  opening_float: number
+  last_invoice_no: number
+  opened_at: string
+  opened_by_name: string | null
+  closed_at: string | null
+  closed_by_name: string | null
+  close_summary: Record<string, unknown> | null
+}
+
 export interface Product {
   id: string
+  event_id: string
   name: string
   sku: string | null
   category: string
@@ -74,6 +90,8 @@ export interface SaleItem {
 
 export interface Sale {
   id: string
+  event_id?: string
+  event_name?: string | null
   invoice_no: number
   temp_no: string | null
   device_id: string | null

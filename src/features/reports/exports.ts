@@ -21,11 +21,11 @@ function range(fromKey: string, toKey: string) {
   return { from: dayRange(fromKey).from, to: dayRange(toKey).to }
 }
 
-export async function exportSales(fromKey: string, toKey: string) {
+export async function exportSales(eventId: string, eventName: string, fromKey: string, toKey: string) {
   const r = range(fromKey, toKey)
   const sales = await fetchAll<Sale>((a, b) => supabase.from('sales').select('*')
-    .gte('created_at', r.from).lt('created_at', r.to).order('invoice_no').range(a, b))
-  downloadFile(`sales_${fromKey}_to_${toKey}.csv`, toCsv(sales.map((s) => ({
+    .eq('event_id', eventId).gte('created_at', r.from).lt('created_at', r.to).order('invoice_no').range(a, b))
+  downloadFile(`${slug(eventName)}_sales_${fromKey}_to_${toKey}.csv`, toCsv(sales.map((s) => ({
     invoice_no: s.invoice_no,
     date_time: formatDateTime(s.created_at),
     status: s.status,
@@ -50,13 +50,13 @@ export async function exportSales(fromKey: string, toKey: string) {
   return sales.length
 }
 
-export async function exportSaleItems(fromKey: string, toKey: string) {
+export async function exportSaleItems(eventId: string, eventName: string, fromKey: string, toKey: string) {
   const r = range(fromKey, toKey)
   type ItemRow = SaleItem & { sales: Pick<Sale, 'invoice_no' | 'created_at' | 'status' | 'cashier_name' | 'payment_method'> }
   const items = await fetchAll<ItemRow>((a, b) => supabase.from('sale_items')
     .select('*, sales!inner(invoice_no, created_at, status, cashier_name, payment_method)')
-    .gte('sales.created_at', r.from).lt('sales.created_at', r.to).order('id').range(a, b))
-  downloadFile(`sale_items_${fromKey}_to_${toKey}.csv`, toCsv(items.map((i) => ({
+    .eq('sales.event_id', eventId).gte('sales.created_at', r.from).lt('sales.created_at', r.to).order('id').range(a, b))
+  downloadFile(`${slug(eventName)}_sale_items_${fromKey}_to_${toKey}.csv`, toCsv(items.map((i) => ({
     invoice_no: i.sales.invoice_no,
     date_time: formatDateTime(i.sales.created_at),
     status: i.sales.status,
@@ -73,10 +73,10 @@ export async function exportSaleItems(fromKey: string, toKey: string) {
   return items.length
 }
 
-export async function exportStockMovements() {
+export async function exportStockMovements(eventId: string, eventName: string) {
   const rows = await fetchAll<Row & { products: { name: string; sku: string | null } }>((a, b) => supabase.from('stock_movements')
-    .select('*, products(name, sku)').order('id').range(a, b))
-  downloadFile(`stock_movements_${localDateKey()}.csv`, toCsv(rows.map((m) => ({
+    .select('*, products(name, sku)').eq('event_id', eventId).order('id').range(a, b))
+  downloadFile(`${slug(eventName)}_stock_movements_${localDateKey()}.csv`, toCsv(rows.map((m) => ({
     date_time: formatDateTime(String(m.created_at)),
     product: m.products?.name ?? '',
     sku: m.products?.sku ?? '',
@@ -90,11 +90,15 @@ export async function exportStockMovements() {
 
 /** Everything in one JSON file — keep a copy on a USB stick at the end of each day. */
 export async function downloadFullBackup(extra: Record<string, unknown> = {}) {
-  const tables = ['settings', 'profiles', 'products', 'sales', 'sale_items', 'stock_movements', 'cash_counts'] as const
+  const tables = ['settings', 'events', 'profiles', 'products', 'sales', 'sale_items', 'stock_movements', 'cash_counts', 'cashier_cash_entries'] as const
   const backup: Record<string, unknown> = { exported_at: new Date().toISOString(), ...extra }
   for (const t of tables) {
     backup[t] = await fetchAll((a, b) => supabase.from(t).select('*').range(a, b))
   }
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
   downloadFile(`event-pos-backup_${stamp}.json`, JSON.stringify(backup, null, 1), 'application/json')
+}
+
+function slug(s: string) {
+  return s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'event'
 }

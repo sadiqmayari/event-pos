@@ -67,7 +67,7 @@ await expectErr('empty cart', /EMPTY_CART/, () => sale({ id: uuid(), payment_met
 await expectErr('zero qty', /INVALID_INPUT/, () => sale({ id: uuid(), payment_method: 'card', items: [{ product_id: mug.id, qty: 0 }] }))
 await expectErr('anon cannot sell', /permission denied/, () => as(db, null, `select public.create_sale('{}'::jsonb)`))
 await expectErr('cashier cannot call process_sale directly', /permission denied/, () => as(db, CASHIER, `select public.process_sale('{}'::jsonb, $1)`, [CASHIER]))
-check('invoice numbers stay gapless after failures', Number((await db.query('select last_no from public.invoice_counter')).rows[0].last_no) === 3)
+check('invoice numbers stay gapless after failures', Number((await db.query("select last_invoice_no from public.events where status = 'open'")).rows[0].last_invoice_no) === 3)
 
 console.log('last unit: two tills')
 await as(db, ADMIN, `select public.adjust_stock($1, 'test', null, 1)`, [mug.id])

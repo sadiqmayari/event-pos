@@ -7,6 +7,9 @@ import type { Product } from '../../lib/types'
 import { useProducts } from '../products/useProducts'
 import { useCart } from './cartStore'
 import { pendingQtyByProduct, useOutbox } from '../offline/outbox'
+import { useCurrentEvent } from '../events/useEvents'
+import { useAuth } from '../../auth/AuthProvider'
+import { Link } from 'react-router'
 import { ProductGrid } from './ProductGrid'
 import { CartPanel } from './CartPanel'
 import { LineEditDialog } from './LineEditDialog'
@@ -16,6 +19,8 @@ import { getLastSale } from './submitSale'
 
 export function SalesPage() {
   const toast = useToast()
+  const { event: currentEvent, isLoading: eventLoading } = useCurrentEvent()
+  const { isAdmin } = useAuth()
   const { products: serverProducts, categories, isLoading, error } = useProducts()
   const outbox = useOutbox((s) => s.items)
   // stock still to be deducted by sales waiting in the offline queue
@@ -84,6 +89,17 @@ export function SalesPage() {
     } else {
       toast(`No product with code “${search.trim()}”`, 'error')
     }
+  }
+
+  if (!currentEvent && !eventLoading) {
+    return (
+      <div className="mx-auto max-w-xl p-6">
+        <EmptyState title="No event is open">
+          Sales start once an admin opens an event.{' '}
+          {isAdmin && <Link className="font-semibold text-teal-700 underline" to="/events">Open the Events page</Link>}
+        </EmptyState>
+      </div>
+    )
   }
 
   if (error && !products.length) return <div className="p-6"><ErrorBox>Could not load products: {errorMessage(error)}</ErrorBox></div>

@@ -1,6 +1,7 @@
 import { formatRs } from '../../lib/money'
 import { formatDateTime } from '../../lib/time'
 import type { Sale, Settings } from '../../lib/types'
+import { getCachedEvent } from '../events/useEvents'
 
 export interface ReceiptRow { label: string; value: string; bold?: boolean; big?: boolean }
 export interface ReceiptItem { name: string; detail: string; total: string; discount?: string }
@@ -56,7 +57,7 @@ export function buildReceipt(sale: Sale, settings: Settings, opts: { reprint?: b
   const isTemp = !sale.invoice_no && sale.temp_no
   return {
     logo: settings.logo_data_url,
-    title: settings.event_name,
+    title: sale.event_name ?? getCachedEvent()?.name ?? settings.event_name,
     headerLines: splitLines(settings.receipt_header),
     invoiceLabel: isTemp ? `Receipt ${sale.temp_no}` : `Invoice #${sale.invoice_no}`,
     meta: [

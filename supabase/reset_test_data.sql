@@ -1,27 +1,34 @@
 -- =====================================================================
--- Event POS — wipe ALL sales and put the sold stock back.
--- ⚠ Run this only BEFORE the event to clear test sales. It cannot be undone.
---   Products and staff are kept. Invoice numbers restart at 1.
+-- Event POS — wipe the OPEN event's sales and put the sold stock back.
+-- ⚠ Run this only BEFORE the event starts, to clear test sales. It cannot be undone.
+--   Products and staff are kept. The open event's invoice numbers restart at 1.
+--   Closed (past) events are never touched.
 -- =====================================================================
 
 begin;
 
--- give back stock for completed (not voided) sales — voids already restored theirs
-update public.products p
-   set stock_qty = p.stock_qty + s.qty
-  from (select i.product_id, sum(i.qty) as qty
-          from public.sale_items i join public.sales sa on sa.id = i.sale_id
-         where sa.status = 'completed'
-         group by i.product_id) s
- where p.id = s.product_id;
+do $$
+declare v_event uuid := public.current_event_id();
+begin
+  if v_event is null then raise exception 'No event is open — nothing to reset.'; end if;
 
-delete from public.stock_movements where type in ('sale', 'void');
-delete from public.sale_items;
-delete from public.sales;
-delete from public.cash_counts;
-update public.invoice_counter set last_no = 0 where id = 1;
+  -- give back stock for completed (not voided) sales — voids already restored theirs
+  update public.products p
+     set stock_qty = p.stock_qty + s.qty
+    from (select i.product_id, sum(i.qty) as qty
+            from public.sale_items i join public.sales sa on sa.id = i.sale_id
+           where sa.status = 'completed' and sa.event_id = v_event
+           group by i.product_id) s
+   where p.id = s.product_id;
 
-insert into public.audit_log (action, entity, details)
-values ('test_data.reset', 'sales', jsonb_build_object('at', now()));
+  delete from public.stock_movements where type in ('sale', 'void') and event_id = v_event;
+  delete from public.sales where event_id = v_event;               -- sale_items and print_jobs cascade
+  delete from public.cash_counts where event_id = v_event;
+  delete from public.cashier_cash_entries where event_id = v_event;
+  update public.events set last_invoice_no = 0 where id = v_event;
+
+  insert into public.audit_log (action, entity, entity_id, details)
+  values ('test_data.reset', 'event', v_event::text, jsonb_build_object('at', now()));
+end $$;
 
 commit;

@@ -4,26 +4,28 @@ import { errorMessage } from '../../lib/errors'
 import { formatRs } from '../../lib/money'
 import { formatDayKey, formatTime, formatDate, localDateKey, eventDayKeys } from '../../lib/time'
 import type { PaymentMethod } from '../../lib/types'
-import { useSettings } from '../settings/useSettings'
 import { useSalesList, useStaffList, type SalesFilter } from './useSales'
 import { SaleDetailDialog } from './SaleDetailDialog'
 import { MyShiftCard } from '../reports/CashierCashup'
 import { useAuth } from '../../auth/AuthProvider'
+import { useEventInView } from '../events/useEvents'
+import { EventPicker } from '../events/EventPicker'
 
 export function HistoryPage() {
-  const { data: settings } = useSettings()
   const { isAdmin } = useAuth()
   const staff = useStaffList()
-  const [f, setF] = useState<SalesFilter>({ day: localDateKey(), invoice: '', cashierId: '', method: '', status: '', limit: 100 })
+  const { event, isCurrent } = useEventInView()
+  const [fRaw, setF] = useState<Omit<SalesFilter, 'eventId'>>({ day: localDateKey(), invoice: '', cashierId: '', method: '', status: '', limit: 100 })
+  const f: SalesFilter = { ...fRaw, eventId: event?.id ?? null }
   const [open, setOpen] = useState<string | null>(null)
   const { data, isLoading, isFetching, error } = useSalesList(f)
-  const set = (patch: Partial<SalesFilter>) => setF((x) => ({ ...x, limit: 100, ...patch }))
+  const set = (patch: Partial<Omit<SalesFilter, 'eventId'>>) => setF((x) => ({ ...x, limit: 100, ...patch }))
 
   const days = useMemo(() => {
-    const keys = new Set(eventDayKeys(settings.event_start_date, settings.event_days))
-    keys.add(localDateKey())
+    const keys = new Set(eventDayKeys(event?.start_date ?? null, event?.days ?? 4))
+    if (isCurrent) keys.add(localDateKey())
     return [...keys].sort()
-  }, [settings])
+  }, [event, isCurrent])
 
   const shown = data?.sales ?? []
   const completed = shown.filter((s) => s.status === 'completed')
@@ -33,10 +35,11 @@ export function HistoryPage() {
     <div className="mx-auto max-w-7xl space-y-4 p-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-2xl font-bold">{isAdmin ? 'Sales history' : 'My sales'}</h1>
+        <EventPicker />
         {isFetching && <Spinner className="size-5 text-teal-700" />}
       </div>
 
-      <MyShiftCard />
+      {isCurrent && <MyShiftCard />}
 
       <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 md:grid-cols-3 xl:grid-cols-6">
         <Input inputMode="numeric" placeholder="Invoice #" value={f.invoice} onChange={(e) => set({ invoice: e.target.value.replace(/\D/g, '') })} />

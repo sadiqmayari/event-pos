@@ -6,10 +6,11 @@ import { useToast } from '../../components/Toast'
 import { errorMessage } from '../../lib/errors'
 import { formatRs } from '../../lib/money'
 import { eventDayKeys, formatDateTime, formatDayKey, localDateKey, userTimeZone } from '../../lib/time'
-import { useSettings } from '../settings/useSettings'
 import { downloadFullBackup, exportSaleItems, exportSales, exportStockMovements } from './exports'
 import { CashierCashup } from './CashierCashup'
 import { ItemSalesReport } from './ItemSalesReport'
+import { useEventInView } from '../events/useEvents'
+import { EventPicker } from '../events/EventPicker'
 
 interface DayRow {
   day: string; invoices: number; items: number; gross: number; discounts: number; total: number
@@ -21,26 +22,30 @@ interface CashCount { id: number; day: string; opening_float: number; expected_c
 const num = (r: Record<string, unknown>) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, k === 'day' || typeof v !== 'string' || isNaN(Number(v)) ? v : Number(v)]))
 
 export function ReportsPage() {
-  const { data: settings } = useSettings()
-  const days = useMemo(() => eventDayKeys(settings.event_start_date, settings.event_days), [settings])
+  const { event, isCurrent } = useEventInView()
+  const eventId = event?.id ?? null
+  const days = useMemo(() => eventDayKeys(event?.start_date ?? null, event?.days ?? 4), [event])
   const from = days[0]
   const to = days[days.length - 1]
   const today = localDateKey()
-  const [selected, setSelected] = useState<string>(days.includes(today) ? today : to)
+  const [selectedRaw, setSelected] = useState<string | null>(null)
+  const selected = selectedRaw && (selectedRaw === 'all' || days.includes(selectedRaw)) ? selectedRaw : (days.includes(today) ? today : to)
 
   const summary = useQuery({
-    queryKey: ['sales', 'report', 'daily', from, to],
+    queryKey: ['sales', 'report', 'daily', eventId, from, to],
+    enabled: Boolean(eventId),
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('daily_summary', { p_from: from, p_to: to, p_tz: userTimeZone })
+      const { data, error } = await supabase.rpc('daily_summary', { p_from: from, p_to: to, p_tz: userTimeZone, p_event: eventId })
       if (error) throw error
       return (data as Record<string, unknown>[]).map(num) as unknown as DayRow[]
     },
   })
   const top = useQuery({
-    queryKey: ['sales', 'report', 'top', selected],
+    queryKey: ['sales', 'report', 'top', eventId, selected],
+    enabled: Boolean(eventId),
     queryFn: async () => {
       const [a, b] = selected === 'all' ? [from, to] : [selected, selected]
-      const { data, error } = await supabase.rpc('top_products', { p_from: a, p_to: b, p_tz: userTimeZone, p_limit: 10 })
+      const { data, error } = await supabase.rpc('top_products', { p_from: a, p_to: b, p_tz: userTimeZone, p_limit: 10, p_event: eventId })
       if (error) throw error
       return (data as Record<string, unknown>[]).map(num) as unknown as TopRow[]
     },
@@ -57,12 +62,14 @@ export function ReportsPage() {
     <div className="mx-auto max-w-7xl space-y-6 p-4">
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto">
-          <h1 className="text-2xl font-bold">Reports</h1>
+          <h1 className="text-2xl font-bold">Reports{event ? ` · ${event.name}` : ''}</h1>
           <p className="text-sm text-slate-500">
             {formatDayKey(from)} – {formatDayKey(to)} · times in {userTimeZone}
-            {!settings.event_start_date && ' · set the event start date in Settings'}
+            {event && !event.start_date && ' · set the event start date on the Events page'}
+            {event && !isCurrent && ' · closed event (read-only)'}
           </p>
         </div>
+        <EventPicker />
         {(summary.isFetching || top.isFetching) && <Spinner className="size-5 text-teal-700" />}
         <Button variant="secondary" onClick={() => { void summary.refetch(); void top.refetch() }}>Refresh</Button>
       </div>
@@ -139,14 +146,14 @@ export function ReportsPage() {
           )}
         </section>
 
-        <CashReconciliation days={days} defaultDay={days.includes(today) ? today : to} />
+        <CashReconciliation key={eventId ?? 'none'} days={days} defaultDay={days.includes(today) ? today : to} eventId={eventId} readOnly={!isCurrent} />
       </div>
 
-      <ItemSalesReport days={days} />
+      <ItemSalesReport key={`i-${eventId}`} days={days} eventId={eventId} />
 
-      <CashierCashup days={days} />
+      <CashierCashup key={`c-${eventId}`} days={days} eventId={eventId} readOnly={!isCurrent} />
 
-      <ExportsSection from={from} to={to} />
+      <ExportsSection from={from} to={to} eventId={eventId} eventName={event?.name ?? 'event'} />
     </div>
   )
 }
@@ -160,7 +167,7 @@ function Stat({ label, value, big }: { label: string; value: string; big?: boole
   )
 }
 
-function CashReconciliation({ days, defaultDay }: { days: string[]; defaultDay: string }) {
+function CashReconciliation({ days, defaultDay, eventId, readOnly }: { days: string[]; defaultDay: string; eventId: string | null; readOnly: boolean }) {
   const toast = useToast()
   const qc = useQueryClient()
   const [day, setDay] = useState(defaultDay)
@@ -169,17 +176,19 @@ function CashReconciliation({ days, defaultDay }: { days: string[]; defaultDay: 
   const [busy, setBusy] = useState(false)
 
   const expected = useQuery({
-    queryKey: ['sales', 'report', 'expected', day],
+    queryKey: ['sales', 'report', 'expected', eventId, day],
+    enabled: Boolean(eventId),
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('expected_cash', { p_day: day, p_tz: userTimeZone })
+      const { data, error } = await supabase.rpc('expected_cash', { p_day: day, p_tz: userTimeZone, p_event: eventId })
       if (error) throw error
       return num(data as Record<string, unknown>) as { opening_float: number; cash_sales: number; cash_invoices: number; expected: number }
     },
   })
   const counts = useQuery({
-    queryKey: ['sales', 'report', 'counts'],
+    queryKey: ['sales', 'report', 'counts', eventId],
+    enabled: Boolean(eventId),
     queryFn: async () => {
-      const { data, error } = await supabase.from('cash_counts').select('*').order('created_at', { ascending: false }).limit(20)
+      const { data, error } = await supabase.from('cash_counts').select('*').eq('event_id', eventId!).order('created_at', { ascending: false }).limit(20)
       if (error) throw error
       return (data as Record<string, unknown>[]).map(num) as unknown as CashCount[]
     },
@@ -226,7 +235,7 @@ function CashReconciliation({ days, defaultDay }: { days: string[]; defaultDay: 
         </div>
       </div>
       <Field label="Notes"><Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" /></Field>
-      <Button busy={busy} disabled={countedN == null} onClick={() => void save()}>Save count</Button>
+      <Button busy={busy} disabled={countedN == null || readOnly} onClick={() => void save()}>Save count</Button>
 
       {(counts.data ?? []).length > 0 && (
         <div className="pt-2">
@@ -248,7 +257,7 @@ function CashReconciliation({ days, defaultDay }: { days: string[]; defaultDay: 
   )
 }
 
-function ExportsSection({ from, to }: { from: string; to: string }) {
+function ExportsSection({ from, to, eventId, eventName }: { from: string; to: string; eventId: string | null; eventName: string }) {
   const toast = useToast()
   const [busy, setBusy] = useState<string | null>(null)
   async function run(key: string, fn: () => Promise<number | void>) {
@@ -263,9 +272,9 @@ function ExportsSection({ from, to }: { from: string; to: string }) {
       <h2 className="text-lg font-bold">Export & backup</h2>
       <p className="text-sm text-slate-600">CSV files open in Excel / Google Sheets. Sales exports cover {formatDayKey(from)} – {formatDayKey(to)}.</p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" busy={busy === 'sales'} onClick={() => void run('sales', () => exportSales(from, to))}>Sales (one row per invoice)</Button>
-        <Button variant="secondary" busy={busy === 'items'} onClick={() => void run('items', () => exportSaleItems(from, to))}>Sales items (one row per product)</Button>
-        <Button variant="secondary" busy={busy === 'moves'} onClick={() => void run('moves', exportStockMovements)}>Stock movements</Button>
+        <Button variant="secondary" busy={busy === 'sales'} onClick={() => void run('sales', () => exportSales(eventId!, eventName, from, to))}>Sales (one row per invoice)</Button>
+        <Button variant="secondary" busy={busy === 'items'} onClick={() => void run('items', () => exportSaleItems(eventId!, eventName, from, to))}>Sales items (one row per product)</Button>
+        <Button variant="secondary" busy={busy === 'moves'} onClick={() => void run('moves', () => exportStockMovements(eventId!, eventName))}>Stock movements</Button>
         <Button busy={busy === 'backup'} onClick={() => void run('backup', () => downloadFullBackup())}>Full backup (JSON)</Button>
       </div>
       <p className="text-xs text-slate-500">Current stock list: Stock page → Export CSV. Tip: download a full backup at the end of every day.</p>

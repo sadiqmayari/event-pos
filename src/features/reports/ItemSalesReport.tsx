@@ -13,19 +13,20 @@ interface ItemRow { product_id: string; name: string; sku: string | null; catego
 type SortKey = 'qty' | 'revenue' | 'name' | 'stock'
 
 /** Every product with quantity sold, revenue and stock left — for one day or the whole event. */
-export function ItemSalesReport({ days }: { days: string[] }) {
+export function ItemSalesReport({ days, eventId }: { days: string[]; eventId: string | null }) {
   const today = localDateKey()
   const [period, setPeriod] = useState<string>('all')
   const [includeUnsold, setIncludeUnsold] = useState(false)
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<SortKey>('qty')
-  const { products } = useProducts()
+  const { products } = useProducts(eventId)
 
   const [from, to] = period === 'all' ? [days[0], days[days.length - 1]] : [period, period]
   const sold = useQuery({
-    queryKey: ['sales', 'report', 'items', from, to],
+    queryKey: ['sales', 'report', 'items', eventId, from, to],
+    enabled: Boolean(eventId),
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('top_products', { p_from: from, p_to: to, p_tz: userTimeZone, p_limit: 100000 })
+      const { data, error } = await supabase.rpc('top_products', { p_from: from, p_to: to, p_tz: userTimeZone, p_limit: 100000, p_event: eventId })
       if (error) throw error
       return (data as Record<string, unknown>[]).map((r) => ({ ...r, qty: Number(r.qty), revenue: Number(r.revenue) })) as SoldRow[]
     },

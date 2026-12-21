@@ -5,6 +5,7 @@ import { userTimeZone } from '../../lib/time'
 import type { CartLine, Discount, Totals } from '../../lib/pricing'
 import type { PaymentMethod, Sale, SaleItem } from '../../lib/types'
 import { setNetworkDown } from '../offline/outbox'
+import { getCachedEvent } from '../events/useEvents'
 
 export interface PaymentInput {
   method: PaymentMethod
@@ -25,6 +26,8 @@ export function buildPayload(saleId: string, lines: CartLine[], billDiscount: Di
   return {
     id: saleId,
     offline: extra.offline ?? false,
+    // the event this till is selling in; an offline sale keeps it even if the event closes before it syncs
+    event_id: getCachedEvent()?.id ?? null,
     temp_no: extra.temp_no ?? null as string | null,
     device_id: getDeviceId(),
     client_created_at: new Date().toISOString(),
@@ -80,7 +83,8 @@ export function buildLocalSale(payload: ReturnType<typeof buildPayload>, totals:
     discount_amount: l.discountAmount, line_total: l.lineTotal,
   }))
   return {
-    id: payload.id, invoice_no: 0, temp_no: payload.temp_no, device_id: payload.device_id,
+    id: payload.id, event_id: payload.event_id ?? undefined, event_name: getCachedEvent()?.name ?? null,
+    invoice_no: 0, temp_no: payload.temp_no, device_id: payload.device_id,
     created_at: now, client_created_at: now, client_tz: payload.client_tz,
     cashier_id: cashier.id, cashier_name: cashier.name,
     subtotal: totals.gross, line_discount_total: totals.lineDiscountTotal,

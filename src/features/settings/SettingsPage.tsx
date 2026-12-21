@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
-import { Badge, Button, cx, ErrorBox, Field, Input, Textarea } from '../../components/ui'
+import { Badge, Button, cx, ErrorBox, Field, Textarea } from '../../components/ui'
 import { useToast } from '../../components/Toast'
 import { errorMessage } from '../../lib/errors'
 import { getDeviceId } from '../../lib/device'
@@ -13,6 +13,7 @@ import { shrinkLogo } from '../receipts/raster'
 import { getTransport, requestBluetooth, requestSerial, requestUsb, setTransport, support, type Connection } from '../receipts/transports'
 import { useSaveSettings, useSettings } from './useSettings'
 import { StationPicker, StationSetup } from '../receipts/StationPanel'
+import { useCurrentEvent } from '../events/useEvents'
 
 export function SettingsPage() {
   const { isAdmin, profile } = useAuth()
@@ -21,27 +22,22 @@ export function SettingsPage() {
   const toast = useToast()
   const save = useSaveSettings()
 
-  const [eventName, setEventName] = useState(settings.event_name)
   const [header, setHeader] = useState(settings.receipt_header)
   const [footer, setFooter] = useState(settings.receipt_footer)
   const [logo, setLogo] = useState<string | null>(settings.logo_data_url)
-  const [float, setFloat] = useState(String(settings.opening_float))
-  const [startDate, setStartDate] = useState(settings.event_start_date ?? '')
-  const [eventDays, setEventDays] = useState(String(settings.event_days))
   const [busy, setBusy] = useState(false)
   const [connecting, setConnecting] = useState<Connection | null>(null)
   const [printerError, setPrinterError] = useState<string | null>(null)
   const [connectedLabel, setConnectedLabel] = useState<string | null>(getTransport()?.label ?? null)
 
   useEffect(() => {
-    setEventName(settings.event_name); setHeader(settings.receipt_header); setFooter(settings.receipt_footer)
-    setLogo(settings.logo_data_url); setFloat(String(settings.opening_float))
-    setStartDate(settings.event_start_date ?? ''); setEventDays(String(settings.event_days))
+    setHeader(settings.receipt_header); setFooter(settings.receipt_footer); setLogo(settings.logo_data_url)
   }, [settings])
 
-  const preview = useMemo(() => buildReceipt(sampleSale(profile?.full_name ?? 'Cashier'), {
-    ...settings, event_name: eventName, receipt_header: header, receipt_footer: footer, logo_data_url: logo,
-  }, { test: true }), [settings, eventName, header, footer, logo, profile])
+  const { event: currentEvent } = useCurrentEvent()
+  const preview = useMemo(() => buildReceipt({ ...sampleSale(profile?.full_name ?? 'Cashier'), event_name: currentEvent?.name ?? 'Your event' }, {
+    ...settings, receipt_header: header, receipt_footer: footer, logo_data_url: logo,
+  }, { test: true }), [settings, header, footer, logo, profile, currentEvent])
 
   async function connect(kind: Exclude<Connection, 'none'>) {
     setConnecting(kind)
@@ -67,13 +63,9 @@ export function SettingsPage() {
   }
 
   async function saveReceipt() {
-    const floatN = Number(float || 0)
-    if (!Number.isInteger(floatN) || floatN < 0) return toast('Opening cash must be a whole number', 'error')
-    const daysN = Number(eventDays)
-    if (!Number.isInteger(daysN) || daysN < 1 || daysN > 31) return toast('Event days must be between 1 and 31', 'error')
     setBusy(true)
     try {
-      await save({ event_name: eventName.trim() || 'Event Sale', receipt_header: header, receipt_footer: footer, logo_data_url: logo, opening_float: floatN, event_start_date: startDate || null, event_days: daysN })
+      await save({ receipt_header: header, receipt_footer: footer, logo_data_url: logo })
       toast('Receipt settings saved')
     } catch (err) {
       toast(errorMessage(err), 'error')
@@ -162,10 +154,8 @@ export function SettingsPage() {
       {/* ---------------- receipt design (admin) ---------------- */}
       <section className="grid gap-6 rounded-2xl border border-slate-200 bg-white p-5 lg:grid-cols-[1fr_auto]">
         <div className="space-y-4">
-          <h2 className="text-lg font-bold">Event & receipt {!isAdmin && <Badge className="ml-2">admin only</Badge>}</h2>
-          <Field label="Event / shop name (top of receipt)">
-            <Input value={eventName} onChange={(e) => setEventName(e.target.value)} disabled={!isAdmin} />
-          </Field>
+          <h2 className="text-lg font-bold">Receipt {!isAdmin && <Badge className="ml-2">admin only</Badge>}</h2>
+          <p className="text-sm text-slate-600">The top line of every receipt is the event's name. Event name, dates and opening cash are set on the <b>Events</b> page.</p>
           <Field label="Header lines" hint="Address, phone, NTN… one per line.">
             <Textarea value={header} onChange={(e) => setHeader(e.target.value)} disabled={!isAdmin} rows={3} />
           </Field>
@@ -188,18 +178,7 @@ export function SettingsPage() {
               {isAdmin && logo && <Button variant="ghost" size="sm" onClick={() => setLogo(null)}>Remove</Button>}
             </div>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Event first day" hint="Reports show each event day from here.">
-              <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} disabled={!isAdmin} />
-            </Field>
-            <Field label="Number of event days">
-              <Input inputMode="numeric" value={eventDays} onChange={(e) => setEventDays(e.target.value.replace(/D/g, ''))} disabled={!isAdmin} />
-            </Field>
-          </div>
-          <Field label="Opening cash in the drawer each day (Rs)" hint="Used for the end-of-day cash count.">
-            <Input inputMode="numeric" value={float} onChange={(e) => setFloat(e.target.value.replace(/\D/g, ''))} disabled={!isAdmin} />
-          </Field>
-          {isAdmin && <Button busy={busy} onClick={() => void saveReceipt()}>Save settings</Button>}
+          {isAdmin && <Button busy={busy} onClick={() => void saveReceipt()}>Save receipt settings</Button>}
         </div>
         <div>
           <div className="mb-2 text-sm font-medium text-slate-700">Preview ({cfg.paper} mm)</div>

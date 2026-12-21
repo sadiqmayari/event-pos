@@ -5,6 +5,7 @@ import type { PaymentMethod, Sale } from '../../lib/types'
 import { dayRange } from '../../lib/time'
 
 export interface SalesFilter {
+  eventId: string | null
   day: string | null          // YYYY-MM-DD local, null = all dates
   invoice: string             // exact invoice number (overrides the date)
   cashierId: string
@@ -28,8 +29,9 @@ export function useSalesList(f: SalesFilter) {
 
   return useQuery({
     queryKey: ['sales', 'list', f],
+    enabled: Boolean(f.eventId),
     queryFn: async () => {
-      let q = supabase.from('sales').select('*', { count: 'exact' }).order('created_at', { ascending: false })
+      let q = supabase.from('sales').select('*', { count: 'exact' }).eq('event_id', f.eventId!).order('created_at', { ascending: false })
       const inv = f.invoice.trim()
       if (inv) {
         q = q.eq('invoice_no', Number(inv) || -1)
@@ -49,9 +51,10 @@ export function useSalesList(f: SalesFilter) {
 }
 
 export async function fetchSaleWithItems(id: string): Promise<Sale> {
-  const { data, error } = await supabase.from('sales').select('*, items:sale_items(*)').eq('id', id).single()
+  const { data, error } = await supabase.from('sales').select('*, items:sale_items(*), event:events(name)').eq('id', id).single()
   if (error) throw error
-  const sale = data as Sale
+  const { event, ...rest } = data as Sale & { event: { name: string } | null }
+  const sale = { ...rest, event_name: event?.name ?? null } as Sale
   sale.items = (sale.items ?? []).sort((a, b) => a.id - b.id)
   return sale
 }

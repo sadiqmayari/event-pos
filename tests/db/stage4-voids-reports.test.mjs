@@ -8,7 +8,7 @@ const sale = (payload) => as(db, CASHIER, `select public.create_sale($1::jsonb) 
 
 const kurta = await prod('APP-001') // 2450 x40
 const mug = await prod('HOM-003')   // 550 x70
-await db.query(`update public.settings set opening_float = 5000`)
+await db.query(`update public.events set opening_float = 5000 where status = 'open'`)
 
 const s1 = await sale({ id: crypto.randomUUID(), payment_method: 'cash', cash_received: 6000, items: [{ product_id: kurta.id, qty: 2, unit_price: 2450 }] })   // 4900 cash
 const s2 = await sale({ id: crypto.randomUUID(), payment_method: 'card', items: [{ product_id: mug.id, qty: 3, unit_price: 550 }] })                         // 1650 card
@@ -50,6 +50,6 @@ await expectOkSetting()
 summary()
 
 async function expectOkSetting() {
-  await as(db, ADMIN, `update public.settings set event_start_date = current_date, event_days = 4 where id = 1`)
-  check('admin can set event start date', true)
+  await as(db, ADMIN, `select public.update_event((select id from public.events where status = 'open'), 'Expo', current_date, 4, 5000)`)
+  check('admin can set event dates via update_event', true)
 }
