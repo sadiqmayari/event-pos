@@ -11,6 +11,7 @@ import { StockBadge } from './StockBadge'
 import { ProductFormDialog } from './ProductFormDialog'
 import { StockAdjustDialog } from './StockAdjustDialog'
 import { CsvImportDialog } from './CsvImportDialog'
+import { CopyCatalogDialog } from './CopyCatalogDialog'
 import { BundlesAdmin } from '../bundles/BundlesAdmin'
 
 type StockFilter = 'all' | 'low' | 'out' | 'inactive'
@@ -25,6 +26,7 @@ export function ProductsPage() {
   const [formOpen, setFormOpen] = useState(false)
   const [adjusting, setAdjusting] = useState<Product | null>(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [copyOpen, setCopyOpen] = useState(false)
   const [view, setView] = useState<'products' | 'bundles'>('products')
 
   const counts = useMemo(() => {
@@ -84,6 +86,7 @@ export function ProductsPage() {
         {tabs}
         <Button variant="secondary" onClick={exportStock} disabled={!products.length}>Export CSV</Button>
         {isAdmin && <>
+          <Button variant="secondary" onClick={() => setCopyOpen(true)}>Copy from past event</Button>
           <Button variant="secondary" onClick={() => setImportOpen(true)}>Import CSV</Button>
           <Button onClick={() => { setEditing(null); setFormOpen(true) }}>+ Add product</Button>
         </>}
@@ -116,7 +119,7 @@ export function ProductsPage() {
       {isLoading ? <div className="grid place-items-center p-10 text-teal-700"><Spinner className="size-10" /></div>
         : visible.length === 0 ? (
           <EmptyState title={products.length ? 'No products match' : 'No products yet'}>
-            {!products.length && isAdmin && 'Add products one by one or import a CSV file.'}
+            {!products.length && isAdmin && 'Add products one by one, import a CSV file, or use Copy from past event.'}
           </EmptyState>
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
@@ -158,6 +161,7 @@ export function ProductsPage() {
       <ProductFormDialog open={formOpen} product={editing} categories={categories} onClose={() => setFormOpen(false)} />
       <StockAdjustDialog product={adjusting} onClose={() => setAdjusting(null)} />
       <CsvImportDialog open={importOpen} onClose={() => setImportOpen(false)} />
+      {isAdmin && <CopyCatalogDialog open={copyOpen} onClose={() => setCopyOpen(false)} />}
     </div>
   )
 }
