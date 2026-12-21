@@ -17,6 +17,8 @@ export interface ReceiptDoc {
   payments: ReceiptRow[]
   footerLines: string[]
   banner: string | null // e.g. "*** VOID ***" or "REPRINT"
+  /** cashier name printed large in a box at the very bottom */
+  servedBy: string
 }
 
 const splitLines = (s: string) => s.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
@@ -66,6 +68,7 @@ export function buildReceipt(sale: Sale, settings: Settings, opts: { reprint?: b
     totals,
     payments,
     footerLines: splitLines(settings.receipt_footer),
+    servedBy: (sale.cashier_name || '').trim().toUpperCase(),
     banner: opts.test ? 'TEST PRINT' : sale.status === 'voided' ? '*** VOID ***' : opts.reprint ? 'REPRINT' : null,
   }
 }

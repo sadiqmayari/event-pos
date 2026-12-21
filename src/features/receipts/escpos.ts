@@ -121,6 +121,18 @@ export async function receiptToEscPos(doc: ReceiptDoc, paper: 58 | 80, cols?: nu
   p.rule()
   p.align('center')
   doc.footerLines.forEach((l) => p.wrapped(l))
+  if (doc.servedBy) {
+    // boxed block; the name prints double width + height, so half as many characters fit per line
+    const inner = p.cols - 2
+    const pad = (t: string, w: number) => { const l = Math.floor((w - t.length) / 2); return ' '.repeat(Math.max(0, l)) + t + ' '.repeat(Math.max(0, w - t.length - l)) }
+    p.align('left').line('+' + '-'.repeat(inner) + '+')
+    p.line('|' + pad('SERVED BY', inner) + '|')
+    p.align('center').bold(true).size(2)
+    wrap(doc.servedBy, Math.floor(p.cols / 2) - 2).forEach((l) => p.line(l))
+    p.size(1).bold(false).align('left')
+    p.line('+' + '-'.repeat(inner) + '+')
+    p.align('center')
+  }
   if (doc.banner) p.bold(true).line(doc.banner).bold(false)
   p.align('left').feed(2).cut()
   return p.bytes()

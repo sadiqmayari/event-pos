@@ -30,6 +30,12 @@ export function ReceiptView({ doc, paper }: { doc: ReceiptDoc; paper: 58 | 80 })
       {doc.payments.map((r) => <Row key={r.label} r={r} />)}
       <Rule />
       {doc.footerLines.map((l, i) => <div key={i} style={{ textAlign: 'center' }}>{l}</div>)}
+      {doc.servedBy && (
+        <div style={{ border: '2px solid #000', marginTop: '2.5mm', padding: '1.5mm 1mm 2mm', textAlign: 'center' }}>
+          <div style={{ fontSize: '0.85em', letterSpacing: '0.2em' }}>SERVED BY</div>
+          <div style={{ fontSize: paper === 80 ? '2.5em' : '2.2em', fontWeight: 900, lineHeight: 1.1, letterSpacing: '0.12em', overflowWrap: 'anywhere' }}>{doc.servedBy}</div>
+        </div>
+      )}
       {doc.banner && <div style={{ textAlign: 'center', fontWeight: 800, marginTop: '1mm' }}>{doc.banner}</div>}
     </div>
   )
