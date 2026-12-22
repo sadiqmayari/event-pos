@@ -260,48 +260,46 @@ function DoneView({ sale, onNext, print, onPrint }: { sale: Sale; onNext: () => 
         </Button>
         <Button variant="success" size="lg" className="flex-[2]" autoFocus onClick={onNext}>New sale</Button>
       </div>}>
-      <div className="space-y-4 text-center">
+      {/* Compact so it fits a phone screen without scrolling: invoice line, then the one number that matters. */}
+      <div className="space-y-3">
         {sale.invoice_no ? (
-          <>
-            <div className="mx-auto grid size-18 place-items-center rounded-full bg-emerald-50 ring-8 ring-emerald-50/60"><CircleCheck className="size-11 text-emerald-600" aria-hidden /></div>
-            <div>
-              <div className="text-sm font-semibold text-slate-500">Saved · Invoice</div>
-              <div className="text-4xl font-extrabold tracking-tight">#{sale.invoice_no}</div>
+          <div className="flex items-center gap-3">
+            <div className="grid size-11 shrink-0 place-items-center rounded-full bg-emerald-50 ring-4 ring-emerald-50/60"><CircleCheck className="size-7 text-emerald-600" aria-hidden /></div>
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-slate-500">Saved · Invoice</div>
+              <div className="text-2xl leading-tight font-extrabold tracking-tight">#{sale.invoice_no}</div>
             </div>
-          </>
+          </div>
         ) : (
-          <div className="rounded-2xl bg-amber-50 p-4 text-amber-900">
-            <CloudOff className="mx-auto size-9" aria-hidden />
-            <div className="font-bold">Saved on this device (offline)</div>
-            <div className="text-2xl font-black">{sale.temp_no}</div>
-            <div className="text-sm">It gets its invoice number automatically when the connection returns.</div>
+          <div className="flex items-center gap-3 rounded-2xl bg-amber-50 px-3 py-2 text-amber-900">
+            <CloudOff className="size-7 shrink-0" aria-hidden />
+            <div className="min-w-0 text-sm">
+              <div className="font-bold">Saved on this device (offline) · <span className="font-black">{sale.temp_no}</span></div>
+              <div>Gets its invoice number when the connection returns.</div>
+            </div>
           </div>
         )}
-        <div className="grid grid-cols-2 gap-3 text-left">
-          <Info label="Total" value={formatRs(sale.total)} />
-          <Info label="Paid by" value={sale.payment_method === 'split' ? 'Cash + Card' : sale.payment_method} />
-          {sale.cash_received != null && <Info label="Cash received" value={formatRs(sale.cash_received)} />}
-          {sale.card_amount > 0 && <Info label="Card" value={formatRs(sale.card_amount)} />}
-        </div>
-        {sale.payment_method !== 'card' && (
-          <div className="rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
+        {sale.payment_method !== 'card' ? (
+          <div className="rounded-2xl bg-amber-50 px-4 py-3 text-center ring-1 ring-amber-200">
             <div className="text-sm font-semibold text-amber-900">Give change</div>
             <div className="text-5xl font-extrabold tracking-tight tabular-nums">{formatRs(sale.change_due)}</div>
+            <div className="mt-1 text-sm font-medium text-amber-900/80 tabular-nums">
+              Total {formatRs(sale.total)}
+              {sale.cash_received != null && <> · Cash {formatRs(sale.cash_received)}</>}
+              {sale.card_amount > 0 && <> · Card {formatRs(sale.card_amount)}</>}
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-emerald-50 px-4 py-3 text-center ring-1 ring-emerald-200">
+            <div className="text-sm font-semibold text-emerald-900">Paid by card</div>
+            <div className="text-5xl font-extrabold tracking-tight tabular-nums">{formatRs(sale.total)}</div>
+            <div className="mt-1 text-sm font-medium text-emerald-900/80">No change to give</div>
           </div>
         )}
-        {print.state === 'printing' && <p className="text-sm text-slate-500">Printing receipt…</p>}
-        {print.state === 'done' && !print.warning && <p className="text-sm text-emerald-700">{print.via === 'station' ? `Printed at ${print.station}.` : print.via === 'direct' ? 'Receipt sent to printer.' : 'Receipt sent to browser printing.'}</p>}
-        {print.warning && <p className="text-sm text-amber-700">{print.warning}</p>}
+        {print.state === 'printing' && <p className="text-center text-sm text-slate-500">Printing receipt…</p>}
+        {print.state === 'done' && !print.warning && <p className="text-center text-sm text-emerald-700">{print.via === 'station' ? `Printed at ${print.station}.` : print.via === 'direct' ? 'Receipt sent to printer.' : 'Receipt sent to browser printing.'}</p>}
+        {print.warning && <p className="text-center text-sm text-amber-700">{print.warning}</p>}
       </div>
     </Modal>
-  )
-}
-
-function Info({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-line">
-      <div className="text-xs font-medium text-slate-500">{label}</div>
-      <div className="font-bold capitalize">{value}</div>
-    </div>
   )
 }
