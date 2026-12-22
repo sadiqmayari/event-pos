@@ -87,7 +87,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<AuthState>(() => ({
-    loading: !sessionLoaded || (Boolean(userId) && profileLoading && !profile),
+    // Still loading until the profile has arrived or failed — the render right after the session
+    // arrives (before the profile request starts) must not show "Could not load your staff profile".
+    loading: !sessionLoaded || (Boolean(userId) && !profile && (profileLoading || !profileError)),
     session,
     profile,
     profileError,
