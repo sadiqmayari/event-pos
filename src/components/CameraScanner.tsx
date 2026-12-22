@@ -319,13 +319,13 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
 
   /** Next back camera (phones with several lenses: one of them may focus better). */
   const switchCamera = cams.length > 1 ? () => {
-    const cur = trackRef.current?.getSettings().deviceId ?? camId
+    const cur = trackRef.current?.getSettings().deviceId || camId
     const next = cams[(cams.indexOf(cur ?? '') + 1) % cams.length]
     try { localStorage.setItem(CAMERA_KEY, next) } catch { /* ignore */ }
     setCamId(next)
   } : null
 
-  return { error, starting, feedback, torch, toggleTorch, dark, struggling, refocus, switchCamera, camNo: cams.indexOf(trackRef.current?.getSettings().deviceId ?? camId ?? '') + 1, camCount: cams.length }
+  return { error, starting, feedback, torch, toggleTorch, dark, struggling, refocus, switchCamera, camNo: cams.indexOf(trackRef.current?.getSettings().deviceId || camId || '') + 1, camCount: cams.length }
 }
 
 function ScanWindow({ className }: { className?: string }) {
