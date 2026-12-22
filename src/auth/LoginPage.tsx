@@ -3,6 +3,7 @@ import { Navigate } from 'react-router'
 import { useAuth } from './AuthProvider'
 import { Eye, EyeOff, Lock, Mail } from 'lucide-react'
 import { Button, ErrorBox, Field, Input } from '../components/ui'
+import { LoginArt } from './LoginArt'
 
 export function LoginPage() {
   const { session, signIn } = useAuth()
@@ -22,7 +23,16 @@ export function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-dvh place-items-center bg-[radial-gradient(ellipse_at_top,var(--color-teal-50),var(--color-canvas)_60%)] p-4">
+    <div className="min-h-dvh bg-canvas md:grid md:grid-cols-[55%_45%]">
+      {/* Picture: a rounded banner on phones, the left half on laptops */}
+      <div className="relative h-[34dvh] min-h-52 overflow-hidden rounded-b-[28px] bg-linear-to-b from-teal-100 to-teal-50 md:h-auto md:rounded-none">
+        <LoginArt className="absolute inset-x-0 bottom-0 top-0 md:top-36 [&>svg]:size-full" />
+        <div className="absolute inset-x-[7%] top-[7%] hidden text-teal-900 md:block">
+          <h2 className="text-3xl font-extrabold leading-tight tracking-tight lg:text-4xl">Sell faster at every event.</h2>
+          <p className="mt-1 text-teal-700">Scan, charge and print in seconds.</p>
+        </div>
+      </div>
+      <div className="relative z-10 -mt-12 flex justify-center px-4 pb-6 md:mt-0 md:items-center md:p-8">
       <form onSubmit={onSubmit} className="w-full max-w-sm space-y-4 rounded-3xl border border-line bg-white p-6 shadow-pop sm:p-8">
         <div className="text-center">
           <div className="mx-auto mb-2 grid size-14 place-items-center rounded-2xl bg-teal-600 text-xl font-extrabold text-white shadow-card">Rs</div>
@@ -45,6 +55,7 @@ export function LoginPage() {
         <Button type="submit" size="lg" className="w-full" busy={busy}>Log in</Button>
         <p className="text-center text-xs text-slate-500">Accounts are created by the admin. Ask them if you can't log in.</p>
       </form>
+      </div>
     </div>
   )
 }
