@@ -15,6 +15,11 @@ const MIN_GAP_MS = 500
 /** Share of the on-screen picture that is read (the picture is cropped to fill its box, so only what is visible counts). */
 const CROP = 0.9
 const MAX_DECODE_WIDTH = 960
+/** Remembers the phone's main back camera (some phones open a blurry wide-angle or fixed-focus lens by default). */
+const CAMERA_KEY = 'event-pos-camera'
+/** After this long with nothing read, extra (slower) ways of reading are tried and a tip is shown. */
+const STRUGGLE_MS = 1500
+const TIP_MS = 7000
 /** Average brightness (0-255) below which a frame counts as dark. */
 const DARK_LUMA = 70
 
@@ -83,6 +88,8 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
   const [feedback, setFeedback] = useState<ScanFeedback | null>(null)
   const [torch, setTorch] = useState<{ on: boolean; track: MediaStreamTrack } | null>(null)
   const [dark, setDark] = useState(false)
+  const [struggling, setStruggling] = useState(false)
+  const trackRef = useRef<MediaStreamTrack | null>(null)
   const torchRef = useRef(torch)
   useEffect(() => { torchRef.current = torch })
   /** Once the cashier turns the light off themselves, don't switch it on again by itself. */
@@ -97,12 +104,14 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
     const seen = new Map<string, number>()
     let lastAdd = 0
     let darkSince = 0, isDark = false
-    setError(null); setStarting(true); setTorch(null); setDark(false)
+    let lastReadAt = Date.now()
+    setError(null); setStarting(true); setTorch(null); setDark(false); setStruggling(false)
 
     const handle = (raw: string) => {
       const code = raw.trim()
       if (!code || stopped) return
       const now = Date.now()
+      lastReadAt = now
       const prev = seen.get(code)
       seen.set(code, now)
       if (prev !== undefined && now - prev < GONE_MS) return // still the same item in front of the camera
@@ -121,23 +130,42 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
 
     async function start() {
       if (!navigator.mediaDevices?.getUserMedia) { setError('This browser cannot use the camera. Use Chrome or Safari.'); setStarting(false); return }
+      const size = { width: { ideal: 1920 }, height: { ideal: 1080 } }
+      const open = (deviceId?: string) => navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: deviceId ? { deviceId: { exact: deviceId }, ...size } : { facingMode: { ideal: 'environment' }, ...size },
+      })
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-        })
+        const saved = localStorage.getItem(CAMERA_KEY) ?? undefined
+        stream = await open(saved).catch((e) => { if (!saved) throw e; localStorage.removeItem(CAMERA_KEY); return open() })
+        if (!saved) {
+          // Android lists the main back camera as "camera2 0, facing back"; the default can be a wide-angle lens that can't focus close.
+          const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput')
+          const main = cams.find((d) => /camera2 0\b/.test(d.label) && /back/i.test(d.label))
+          if (main) {
+            localStorage.setItem(CAMERA_KEY, main.deviceId)
+            if (stream.getVideoTracks()[0]?.getSettings().deviceId !== main.deviceId) {
+              stream.getTracks().forEach((t) => t.stop())
+              stream = await open(main.deviceId).catch(() => open())
+            }
+          }
+        }
       } catch (e) { if (!stopped) { setError(cameraError(e)); setStarting(false) } return }
       if (stopped) { stream.getTracks().forEach((t) => t.stop()); return }
       const video = videoRef.current!
       const track = stream.getVideoTracks()[0]
+      trackRef.current = track
       const caps = (track.getCapabilities?.() ?? {}) as {
         torch?: boolean; focusMode?: string[]; exposureMode?: string[]; whiteBalanceMode?: string[]
-        exposureCompensation?: { min: number; max: number }
+        exposureCompensation?: { min: number; max: number }; zoom?: { min: number; max: number }
       }
       const auto: Record<string, unknown> = {}
-      if (caps.focusMode?.includes('continuous')) auto.focusMode = 'continuous'
+      const canFocus = !!caps.focusMode?.includes('continuous')
+      if (canFocus) auto.focusMode = 'continuous'
       if (caps.exposureMode?.includes('continuous')) auto.exposureMode = 'continuous'
       if (caps.whiteBalanceMode?.includes('continuous')) auto.whiteBalanceMode = 'continuous'
+      // Cameras that can't focus up close: zoom in, so the code can be held further away where it is sharp.
+      if (!canFocus && caps.zoom && caps.zoom.max >= 1.5) auto.zoom = Math.min(2, caps.zoom.max)
       if (Object.keys(auto).length) await track.applyConstraints({ advanced: [auto as MediaTrackConstraintSet] }).catch(() => {})
       if (caps.torch) setTorch({ on: false, track })
       const exposure = caps.exposureCompensation
@@ -148,6 +176,7 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
       // Read only the middle band of the frame, scaled down: much faster than the full 1080p frame.
       const canvas = document.createElement('canvas')
       const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+      let maxWidth = MAX_DECODE_WIDTH
       const grab = () => {
         const vw = video.videoWidth, vh = video.videoHeight
         if (!vw || !vh) return null
@@ -156,7 +185,7 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
         const fit = Math.max(ew / vw, eh / vh)
         // the docked strip is short and wide: read a taller area than shown, so a whole QR code fits
         const sw = Math.min(vw, ew / fit) * CROP, sh = Math.min(vh, Math.max(eh / fit * CROP, sw * 0.75))
-        const scale = Math.min(1, MAX_DECODE_WIDTH / sw)
+        const scale = Math.min(1, maxWidth / sw)
         canvas.width = Math.round(sw * scale); canvas.height = Math.round(sh * scale)
         ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height)
         return canvas
@@ -190,6 +219,8 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
       const supported = Native ? await Native.getSupportedFormats?.().catch(() => []) ?? [] : []
       const formats = FORMATS.filter((f) => supported.includes(f))
       let read: (c: HTMLCanvasElement, hard: boolean) => Promise<string | null>
+      /** A second way of turning the picture into black and white (better for blurry codes); ZXing only. */
+      let readGlobal: ((c: HTMLCanvasElement) => string | null) | null = null
       if (Native && formats.length) {
         const detector = new Native({ formats })
         read = async (c) => (await detector.detect(c))[0]?.rawValue ?? null
@@ -201,7 +232,34 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
         // slower but more patient reader for dim, low-contrast frames
         const patient = new BrowserMultiFormatReader(new Map<number, unknown>([[DecodeHintType.POSSIBLE_FORMATS, fmts], [DecodeHintType.TRY_HARDER, true]]))
         read = async (c, hard) => { try { return (hard ? patient : fast).decodeFromCanvas(c).getText() } catch { return null } }
+        const [{ HTMLCanvasElementLuminanceSource }, { BinaryBitmap, GlobalHistogramBinarizer, MultiFormatReader }] =
+          await Promise.all([import('@zxing/browser'), import('@zxing/library')])
+        const multi = new MultiFormatReader()
+        multi.setHints(new Map<number, unknown>([[DecodeHintType.POSSIBLE_FORMATS, fmts], [DecodeHintType.TRY_HARDER, true]]) as never)
+        readGlobal = (c) => {
+          try { return multi.decodeWithState(new BinaryBitmap(new GlobalHistogramBinarizer(new HTMLCanvasElementLuminanceSource(c)))).getText() }
+          catch { return null }
+        }
       }
+      // Extra tries, one per frame in turn, only while nothing is being read.
+      const small = document.createElement('canvas'), smallCtx = small.getContext('2d', { willReadFrequently: true })!
+      const shrink = (c: HTMLCanvasElement) => { // blurry codes often read once made smaller
+        small.width = Math.round(c.width / 2); small.height = Math.round(c.height / 2)
+        smallCtx.drawImage(c, 0, 0, small.width, small.height); return small
+      }
+      const turn = (c: HTMLCanvasElement) => { // code held upright
+        small.width = c.height; small.height = c.width
+        smallCtx.setTransform(0, 1, -1, 0, c.height, 0); smallCtx.drawImage(c, 0, 0); smallCtx.setTransform(1, 0, 0, 1, 0, 0)
+        return small
+      }
+      const extras: ((c: HTMLCanvasElement) => Promise<string | null>)[] = [
+        async (c) => readGlobal ? readGlobal(c) : null,
+        async (c) => read(shrink(c), true),
+        async (c) => { enhance(ctx, c.width, c.height); return read(c, true) },
+        async (c) => read(turn(c), true),
+      ]
+      let extra = 0
+      let slowFrames = 0, frame = 0
       if (stopped) return
       setStarting(false)
       const tick = async () => {
@@ -211,9 +269,15 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
             const c = grab()
             if (c) {
               checkLight()
+              const t0 = performance.now()
               let code = await read(c, false)
+              // slow phone: read smaller pictures so the camera keeps up
+              if (performance.now() - t0 > 140 && ++slowFrames > 5 && maxWidth > 640) { maxWidth = 640; slowFrames = 0 }
+              const idle = Date.now() - lastReadAt
               if (!code && isDark) { enhance(ctx, c.width, c.height); code = await read(c, true) }
+              else if (!code && idle > STRUGGLE_MS && (frame++ & 1)) { code = await extras[extra](c); extra = (extra + 1) % extras.length }
               if (code) handle(code)
+              setStruggling(!code && idle > TIP_MS)
             }
           } catch { /* frame not ready */ }
         }
@@ -240,7 +304,18 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
     } catch { /* torch not available */ }
   }
 
-  return { error, starting, feedback, torch, toggleTorch, dark }
+  /** Tap on the picture: ask the camera to focus again (on phones that support it). */
+  function refocus() {
+    const track = trackRef.current
+    const modes = (track?.getCapabilities?.() as { focusMode?: string[] } | undefined)?.focusMode ?? []
+    if (!track || !modes.includes('single-shot')) return
+    void track.applyConstraints({ advanced: [{ focusMode: 'single-shot' } as MediaTrackConstraintSet] })
+      .then(() => window.setTimeout(() => {
+        if (modes.includes('continuous')) void track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] }).catch(() => {})
+      }, 1200)).catch(() => {})
+  }
+
+  return { error, starting, feedback, torch, toggleTorch, dark, struggling, refocus }
 }
 
 function ScanWindow({ className }: { className?: string }) {
@@ -267,19 +342,21 @@ export function CameraScanner({ open, onClose, onCode, title = 'Scan a barcode' 
   open: boolean; onClose: () => void; onCode: (code: string) => ScanFeedback | void; title?: string
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
-  const { error, starting, feedback, torch, toggleTorch, dark } = useBarcodeCamera(videoRef, open, onCode)
+  const { error, starting, feedback, torch, toggleTorch, dark, struggling, refocus } = useBarcodeCamera(videoRef, open, onCode)
   return (
     <Modal open={open} onClose={onClose} title={title} size="md" footer={<Button onClick={onClose}>Cancel</Button>}>
       {error ? <div className="rounded-2xl bg-rose-50 p-4 text-sm font-medium text-rose-700">{error}</div> : (
         <div className="space-y-3">
           <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-slate-900">
-            <video ref={videoRef} className="size-full object-cover" playsInline muted autoPlay />
+            <video ref={videoRef} onClick={refocus} className="size-full object-cover" playsInline muted autoPlay />
             <ScanWindow />
             {starting && <div className="absolute inset-0 grid place-items-center text-sm font-medium text-white/80">Starting camera…</div>}
             <TorchButton torch={torch} dark={dark} onClick={() => void toggleTorch()} />
           </div>
           <p className={cx('min-h-6 text-center text-sm font-semibold', !feedback ? 'text-muted' : feedback.ok ? 'text-emerald-700' : 'text-rose-600')}>
-            {feedback ? feedback.text : dark && !torch?.on ? 'It is dark. Move to more light or hold the code closer.' : 'Hold the barcode or QR code inside the box. It scans by itself.'}
+            {feedback ? feedback.text : dark && !torch?.on ? 'It is dark. Move to more light or hold the code closer.'
+              : struggling ? 'Not reading? Hold it a little further away (15–20 cm) and keep it still, or tap the picture to focus.'
+              : 'Hold the barcode or QR code inside the box. It scans by itself.'}
           </p>
         </div>
       )}
@@ -292,7 +369,7 @@ export function DockedScanner({ active, onCode, onClose, cartLine }: {
   active: boolean; onCode: (code: string) => ScanFeedback | void; onClose: () => void; cartLine: string
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
-  const { error, starting, feedback, torch, toggleTorch, dark } = useBarcodeCamera(videoRef, active, onCode)
+  const { error, starting, feedback, torch, toggleTorch, dark, struggling, refocus } = useBarcodeCamera(videoRef, active, onCode)
   // Flash the result for a moment, then go back to the hint.
   const [shown, setShown] = useState<ScanFeedback | null>(null)
   useEffect(() => {
@@ -308,7 +385,7 @@ export function DockedScanner({ active, onCode, onClose, cartLine }: {
         <div className="flex items-start gap-3 p-4 pr-12 text-sm font-medium text-white">{error}</div>
       ) : (
         <div className="relative h-40 sm:h-48">
-          <video ref={videoRef} className="size-full object-cover" playsInline muted autoPlay />
+          <video ref={videoRef} onClick={refocus} className="size-full object-cover" playsInline muted autoPlay />
           <ScanWindow className="inset-x-[12%] inset-y-[10%]" />
           {starting && <div className="absolute inset-0 grid place-items-center text-sm font-medium text-white/80">Starting camera…</div>}
           <TorchButton torch={torch} dark={dark} onClick={() => void toggleTorch()} />
@@ -318,7 +395,9 @@ export function DockedScanner({ active, onCode, onClose, cartLine }: {
       <div className={cx('flex min-h-12 items-center justify-between gap-3 px-3 py-2 transition-colors',
         !shown ? 'bg-slate-800 text-white/80' : shown.ok ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white')} aria-live="polite">
         <span className="min-w-0 truncate text-[15px] font-bold">
-          {shown ? shown.text : dark && !torch?.on ? (torch ? 'Dark here — tap the light' : 'Dark here — hold the code closer') : 'Show one item at a time. It adds once.'}
+          {shown ? shown.text : dark && !torch?.on ? (torch ? 'Dark here — tap the light' : 'Dark here — hold the code closer')
+            : struggling ? 'Not reading? Hold it 15–20 cm away, keep still, or tap the picture'
+            : 'Show one item at a time. It adds once.'}
           {shown?.sub && <span className="ml-2 font-semibold opacity-90">{shown.sub}</span>}
         </span>
         <span className="shrink-0 rounded-lg bg-black/25 px-2 py-1 text-sm font-extrabold tabular-nums text-white">{cartLine}</span>
