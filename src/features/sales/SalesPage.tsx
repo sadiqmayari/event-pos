@@ -143,11 +143,23 @@ export function SalesPage() {
 
   // Phone camera scans: exact SKU / barcode only (no fuzzy name match).
   function addByCode(code: string): ScanFeedback {
-    const q = code.toLowerCase()
-    const b = bundles.find((x) => x.active && x.sku?.toLowerCase() === q)
-    const p = b ? null : products.find((x) => x.active && x.sku?.toLowerCase() === q)
+    // A QR code may hold a link: also try its ?sku= / ?code= value and the last part of the path.
+    const tries = [code]
+    try {
+      const u = new URL(code)
+      for (const k of ['sku', 'code', 'barcode', 'id']) { const v = u.searchParams.get(k); if (v) tries.push(v) }
+      const last = u.pathname.split('/').filter(Boolean).pop()
+      if (last) tries.push(decodeURIComponent(last))
+    } catch { /* not a link */ }
+    let b: (typeof bundles)[number] | undefined, p: (typeof products)[number] | undefined
+    for (const t of tries) {
+      const q = t.trim().toLowerCase()
+      b = bundles.find((x) => x.active && x.sku?.toLowerCase() === q)
+      p = b ? undefined : products.find((x) => x.active && x.sku?.toLowerCase() === q)
+      if (b || p) break
+    }
     const item = b ?? p
-    if (!item) return { ok: false, text: `No product with code ${code}` }
+    if (!item) return { ok: false, text: `No product with code ${code.length > 40 ? code.slice(0, 40) + '…' : code}` }
     const r = b ? addBundle_(b) : addProduct(p!)
     if (r === 'out') return { ok: false, text: `${item.name} is out of stock` }
     if (r === 'max') return { ok: false, text: `No more ${item.name} in stock` }

@@ -8,10 +8,46 @@ export interface ScanFeedback { ok: boolean; text: string; sub?: string }
 type NativeDetector = { detect: (src: CanvasImageSource) => Promise<{ rawValue: string }[]> }
 type NativeDetectorCtor = { new (o?: { formats: string[] }): NativeDetector; getSupportedFormats?: () => Promise<string[]> }
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf', 'codabar', 'qr_code', 'data_matrix']
-const SAME_CODE_PAUSE_MS = 1500
-/** Part of the camera frame that is read: the middle band where the on-screen box is. Smaller = faster. */
-const CROP = { w: 0.86, h: 0.5 }
-const MAX_DECODE_WIDTH = 1000
+/** The same code counts again only after it has been out of view this long (so holding one item adds it once). */
+const GONE_MS = 900
+/** Never add two items closer together than this. */
+const MIN_GAP_MS = 500
+/** Share of the on-screen picture that is read (the picture is cropped to fill its box, so only what is visible counts). */
+const CROP = 0.9
+const MAX_DECODE_WIDTH = 960
+/** Average brightness (0-255) below which a frame counts as dark. */
+const DARK_LUMA = 70
+
+/** Brightens and stretches contrast of a dark frame in place (grayscale), so barcodes read in dim light. */
+function enhance(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const img = ctx.getImageData(0, 0, w, h)
+  const d = img.data
+  const hist = new Uint32Array(256)
+  for (let i = 0; i < d.length; i += 4) {
+    const y = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8
+    d[i] = y; hist[y]++
+  }
+  // ignore the darkest and brightest 1% so a single light or reflection doesn't spoil the stretch
+  const n = w * h, cut = n * 0.01
+  let lo = 0, hi = 255, acc = 0
+  while (lo < 255 && (acc += hist[lo]) < cut) lo++
+  acc = 0
+  while (hi > 0 && (acc += hist[hi]) < cut) hi--
+  const range = Math.max(24, hi - lo)
+  const lut = new Uint8ClampedArray(256)
+  for (let v = 0; v < 256; v++) lut[v] = ((v - lo) * 255) / range
+  for (let i = 0; i < d.length; i += 4) { const v = lut[d[i]]; d[i] = d[i + 1] = d[i + 2] = v }
+  ctx.putImageData(img, 0, 0)
+}
+
+/** Average brightness of a small sample of the frame. */
+function luma(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const sx = Math.floor(w / 4), sy = Math.floor(h / 4)
+  const d = ctx.getImageData(sx, sy, sx * 2, sy * 2).data
+  let sum = 0, n = 0
+  for (let i = 0; i < d.length; i += 64) { sum += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; n++ }
+  return n ? sum / n : 255
+}
 
 export const canUseCamera = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
@@ -38,7 +74,7 @@ function cameraError(e: unknown): string {
   return 'Could not start the camera.'
 }
 
-/** Runs the camera into `videoRef` while `active`, and calls onCode for each barcode read (same code paused 1.5 s). */
+/** Runs the camera into `videoRef` while `active`, and calls onCode once per item shown (barcode or QR). */
 function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: boolean, onCode: (code: string) => ScanFeedback | void) {
   const onCodeRef = useRef(onCode)
   useEffect(() => { onCodeRef.current = onCode })
@@ -46,23 +82,41 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
   const [starting, setStarting] = useState(true)
   const [feedback, setFeedback] = useState<ScanFeedback | null>(null)
   const [torch, setTorch] = useState<{ on: boolean; track: MediaStreamTrack } | null>(null)
+  const [dark, setDark] = useState(false)
+  const torchRef = useRef(torch)
+  useEffect(() => { torchRef.current = torch })
+  /** Once the cashier turns the light off themselves, don't switch it on again by itself. */
+  const torchManual = useRef(false)
 
   useEffect(() => {
     if (!active) return
     let stopped = false
     let stream: MediaStream | null = null
     let timer: number | undefined
-    let last = { code: '', at: 0 }
-    setError(null); setStarting(true); setTorch(null)
+    // seen: when each code was last in view. A code is added when it appears, and again only after it has left the view.
+    const seen = new Map<string, number>()
+    let lastAdd = 0
+    let darkSince = 0, isDark = false
+    setError(null); setStarting(true); setTorch(null); setDark(false)
 
     const handle = (raw: string) => {
       const code = raw.trim()
       if (!code || stopped) return
       const now = Date.now()
-      if (code === last.code && now - last.at < SAME_CODE_PAUSE_MS) return
-      last = { code, at: now }
+      const prev = seen.get(code)
+      seen.set(code, now)
+      if (prev !== undefined && now - prev < GONE_MS) return // still the same item in front of the camera
+      if (now - lastAdd < MIN_GAP_MS) return
+      lastAdd = now
       const fb = onCodeRef.current(code)
       if (fb) { setFeedback(fb); beep(fb.ok) } else beep(true)
+    }
+
+    const setTorchOn = async (track: MediaStreamTrack, on: boolean) => {
+      try {
+        await track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] })
+        if (!stopped) setTorch({ on, track })
+      } catch { /* torch not available */ }
     }
 
     async function start() {
@@ -76,10 +130,18 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
       if (stopped) { stream.getTracks().forEach((t) => t.stop()); return }
       const video = videoRef.current!
       const track = stream.getVideoTracks()[0]
-      const caps = (track.getCapabilities?.() ?? {}) as { torch?: boolean; focusMode?: string[] }
-      if (caps.focusMode?.includes('continuous'))
-        await track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] }).catch(() => {})
+      const caps = (track.getCapabilities?.() ?? {}) as {
+        torch?: boolean; focusMode?: string[]; exposureMode?: string[]; whiteBalanceMode?: string[]
+        exposureCompensation?: { min: number; max: number }
+      }
+      const auto: Record<string, unknown> = {}
+      if (caps.focusMode?.includes('continuous')) auto.focusMode = 'continuous'
+      if (caps.exposureMode?.includes('continuous')) auto.exposureMode = 'continuous'
+      if (caps.whiteBalanceMode?.includes('continuous')) auto.whiteBalanceMode = 'continuous'
+      if (Object.keys(auto).length) await track.applyConstraints({ advanced: [auto as MediaTrackConstraintSet] }).catch(() => {})
       if (caps.torch) setTorch({ on: false, track })
+      const exposure = caps.exposureCompensation
+      let brightened = false
       video.srcObject = stream
       await video.play().catch(() => {})
 
@@ -89,34 +151,70 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
       const grab = () => {
         const vw = video.videoWidth, vh = video.videoHeight
         if (!vw || !vh) return null
-        const sw = vw * CROP.w, sh = vh * CROP.h
+        // visible part of the frame under object-cover
+        const ew = video.clientWidth || vw, eh = video.clientHeight || vh
+        const fit = Math.max(ew / vw, eh / vh)
+        const sw = Math.min(vw, ew / fit) * CROP, sh = Math.min(vh, eh / fit) * CROP
         const scale = Math.min(1, MAX_DECODE_WIDTH / sw)
         canvas.width = Math.round(sw * scale); canvas.height = Math.round(sh * scale)
         ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height)
         return canvas
       }
 
+      // Low light: check brightness twice a second; when dark for 1 s, turn on the light (if the phone has one),
+      // raise the camera's exposure, and brighten each frame before reading it.
+      let lastLumaAt = 0
+      const checkLight = () => {
+        const now = Date.now()
+        if (now - lastLumaAt < 500) return
+        lastLumaAt = now
+        const l = luma(ctx, canvas.width, canvas.height)
+        if (l < DARK_LUMA) { if (!darkSince) darkSince = now } else if (l > DARK_LUMA + 25) darkSince = 0
+        const nowDark = !!darkSince && now - darkSince > 1000
+        if (nowDark === isDark) return
+        isDark = nowDark
+        setDark(nowDark)
+        if (nowDark) {
+          const t = torchRef.current
+          if (t && !t.on && !torchManual.current) void setTorchOn(t.track, true)
+          if (exposure && !brightened) {
+            brightened = true
+            const value = exposure.min + (exposure.max - exposure.min) * 0.8
+            void track.applyConstraints({ advanced: [{ exposureCompensation: value } as MediaTrackConstraintSet] }).catch(() => {})
+          }
+        }
+      }
+
       const Native = (window as unknown as { BarcodeDetector?: NativeDetectorCtor }).BarcodeDetector
       const supported = Native ? await Native.getSupportedFormats?.().catch(() => []) ?? [] : []
       const formats = FORMATS.filter((f) => supported.includes(f))
-      let read: (c: HTMLCanvasElement) => Promise<string | null>
+      let read: (c: HTMLCanvasElement, hard: boolean) => Promise<string | null>
       if (Native && formats.length) {
         const detector = new Native({ formats })
         read = async (c) => (await detector.detect(c))[0]?.rawValue ?? null
       } else {
         const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([import('@zxing/browser'), import('@zxing/library')])
-        const hints = new Map<number, unknown>([[DecodeHintType.POSSIBLE_FORMATS, [
-          BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E, BarcodeFormat.CODE_128,
-          BarcodeFormat.CODE_39, BarcodeFormat.ITF, BarcodeFormat.QR_CODE]]])
-        const reader = new BrowserMultiFormatReader(hints)
-        read = async (c) => { try { return reader.decodeFromCanvas(c).getText() } catch { return null } }
+        const fmts = [BarcodeFormat.QR_CODE, BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E,
+          BarcodeFormat.CODE_128, BarcodeFormat.CODE_39, BarcodeFormat.ITF, BarcodeFormat.DATA_MATRIX]
+        const fast = new BrowserMultiFormatReader(new Map<number, unknown>([[DecodeHintType.POSSIBLE_FORMATS, fmts]]))
+        // slower but more patient reader for dim, low-contrast frames
+        const patient = new BrowserMultiFormatReader(new Map<number, unknown>([[DecodeHintType.POSSIBLE_FORMATS, fmts], [DecodeHintType.TRY_HARDER, true]]))
+        read = async (c, hard) => { try { return (hard ? patient : fast).decodeFromCanvas(c).getText() } catch { return null } }
       }
       if (stopped) return
       setStarting(false)
       const tick = async () => {
         if (stopped) return
         if (!document.hidden) {
-          try { const c = grab(); const code = c && await read(c); if (code) handle(code) } catch { /* frame not ready */ }
+          try {
+            const c = grab()
+            if (c) {
+              checkLight()
+              let code = await read(c, false)
+              if (!code && isDark) { enhance(ctx, c.width, c.height); code = await read(c, true) }
+              if (code) handle(code)
+            }
+          } catch { /* frame not ready */ }
         }
         timer = window.setTimeout(tick, 60)
       }
@@ -134,28 +232,30 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
   async function toggleTorch() {
     if (!torch) return
     const on = !torch.on
+    torchManual.current = true
     try {
       await torch.track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] })
       setTorch({ ...torch, on })
     } catch { /* torch not available */ }
   }
 
-  return { error, starting, feedback, torch, toggleTorch }
+  return { error, starting, feedback, torch, toggleTorch, dark }
 }
 
 function ScanWindow({ className }: { className?: string }) {
   return (
-    <div className={cx('pointer-events-none absolute inset-x-[7%] inset-y-[25%] rounded-xl border-2 border-white/90 shadow-[0_0_0_999px_rgba(15,23,42,0.4)]', className)}>
+    <div className={cx('pointer-events-none absolute inset-x-[10%] inset-y-[14%] rounded-xl border-2 border-white/90 shadow-[0_0_0_999px_rgba(15,23,42,0.4)]', className)}>
       <div className="absolute inset-x-2 top-1/2 h-0.5 animate-pulse rounded-full bg-rose-500 shadow-[0_0_8px_2px_rgba(244,63,94,0.7)]" />
     </div>
   )
 }
 
-function TorchButton({ torch, onClick }: { torch: { on: boolean } | null; onClick: () => void }) {
+function TorchButton({ torch, onClick, dark }: { torch: { on: boolean } | null; onClick: () => void; dark?: boolean }) {
   if (!torch) return null
   return (
     <button type="button" onClick={onClick} aria-label={torch.on ? 'Turn light off' : 'Turn light on'}
-      className="absolute top-2 right-2 grid size-11 place-items-center rounded-full bg-black/50 text-white">
+      className={cx('absolute top-2 right-2 grid size-11 place-items-center rounded-full text-white',
+        torch.on ? 'bg-amber-400 text-slate-900' : dark ? 'animate-pulse bg-amber-500' : 'bg-black/50')}>
       {torch.on ? <FlashlightOff className="size-5" /> : <Flashlight className="size-5" />}
     </button>
   )
@@ -166,7 +266,7 @@ export function CameraScanner({ open, onClose, onCode, title = 'Scan a barcode' 
   open: boolean; onClose: () => void; onCode: (code: string) => ScanFeedback | void; title?: string
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
-  const { error, starting, feedback, torch, toggleTorch } = useBarcodeCamera(videoRef, open, onCode)
+  const { error, starting, feedback, torch, toggleTorch, dark } = useBarcodeCamera(videoRef, open, onCode)
   return (
     <Modal open={open} onClose={onClose} title={title} size="md" footer={<Button onClick={onClose}>Cancel</Button>}>
       {error ? <div className="rounded-2xl bg-rose-50 p-4 text-sm font-medium text-rose-700">{error}</div> : (
@@ -175,10 +275,10 @@ export function CameraScanner({ open, onClose, onCode, title = 'Scan a barcode' 
             <video ref={videoRef} className="size-full object-cover" playsInline muted autoPlay />
             <ScanWindow />
             {starting && <div className="absolute inset-0 grid place-items-center text-sm font-medium text-white/80">Starting camera…</div>}
-            <TorchButton torch={torch} onClick={() => void toggleTorch()} />
+            <TorchButton torch={torch} dark={dark} onClick={() => void toggleTorch()} />
           </div>
           <p className={cx('min-h-6 text-center text-sm font-semibold', !feedback ? 'text-muted' : feedback.ok ? 'text-emerald-700' : 'text-rose-600')}>
-            {feedback ? feedback.text : 'Hold the barcode inside the box. It scans by itself.'}
+            {feedback ? feedback.text : dark && !torch?.on ? 'It is dark. Move to more light or hold the code closer.' : 'Hold the barcode or QR code inside the box. It scans by itself.'}
           </p>
         </div>
       )}
@@ -191,7 +291,7 @@ export function DockedScanner({ active, onCode, onClose, cartLine }: {
   active: boolean; onCode: (code: string) => ScanFeedback | void; onClose: () => void; cartLine: string
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
-  const { error, starting, feedback, torch, toggleTorch } = useBarcodeCamera(videoRef, active, onCode)
+  const { error, starting, feedback, torch, toggleTorch, dark } = useBarcodeCamera(videoRef, active, onCode)
   // Flash the result for a moment, then go back to the hint.
   const [shown, setShown] = useState<ScanFeedback | null>(null)
   useEffect(() => {
@@ -208,16 +308,16 @@ export function DockedScanner({ active, onCode, onClose, cartLine }: {
       ) : (
         <div className="relative h-40 sm:h-48">
           <video ref={videoRef} className="size-full object-cover" playsInline muted autoPlay />
-          <ScanWindow className="inset-y-[22%]" />
+          <ScanWindow className="inset-x-[12%] inset-y-[10%]" />
           {starting && <div className="absolute inset-0 grid place-items-center text-sm font-medium text-white/80">Starting camera…</div>}
-          <TorchButton torch={torch} onClick={() => void toggleTorch()} />
+          <TorchButton torch={torch} dark={dark} onClick={() => void toggleTorch()} />
         </div>
       )}
       {/* result bar: big and clear, with the running cart total */}
       <div className={cx('flex min-h-12 items-center justify-between gap-3 px-3 py-2 transition-colors',
         !shown ? 'bg-slate-800 text-white/80' : shown.ok ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white')} aria-live="polite">
         <span className="min-w-0 truncate text-[15px] font-bold">
-          {shown ? shown.text : 'Point at a barcode. It adds by itself.'}
+          {shown ? shown.text : dark && !torch?.on ? (torch ? 'Dark here — tap the light' : 'Dark here — hold the code closer') : 'Show one item at a time. It adds once.'}
           {shown?.sub && <span className="ml-2 font-semibold opacity-90">{shown.sub}</span>}
         </span>
         <span className="shrink-0 rounded-lg bg-black/25 px-2 py-1 text-sm font-extrabold tabular-nums text-white">{cartLine}</span>
