@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { ChevronUp, Printer, Search, ShoppingCart, X } from 'lucide-react'
+import { ChevronUp, Printer, ScanBarcode, Search, ShoppingCart, X } from 'lucide-react'
 import { Button, cx, EmptyState, ErrorBox, Input, Skeleton } from '../../components/ui'
 import { formatRs } from '../../lib/money'
 import { useToast } from '../../components/Toast'
@@ -21,6 +21,9 @@ import { BillDiscountDialog } from './BillDiscountDialog'
 import { PaymentDialog, runPrint } from './PaymentDialog'
 import { getLastSale } from './submitSale'
 import { MyCashDue } from '../collect/MyCashDue'
+import { CameraScanner, type ScanFeedback } from '../../components/CameraScanner'
+
+const canUseCamera = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
 export function SalesPage() {
   const toast = useToast()
@@ -36,6 +39,7 @@ export function SalesPage() {
   const { lines, billDiscount, add, addBundle, setQty, remove, setPrice } = useCart()
   const { bundles } = useBundles()
   const [search, setSearch] = useState('')
+  const [scanOpen, setScanOpen] = useState(false)
   const [category, setCategory] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
   const [billOpen, setBillOpen] = useState(false)
@@ -119,6 +123,7 @@ export function SalesPage() {
     const r = addBundle(b, { components }, bundleAvailable(b, productsById, usage))
     if (r === 'out') toast(`${b.name}: not enough stock`, 'error')
     else if (r === 'max') toast(`No more ${b.name} — stock is used up`, 'error')
+    return r
   }
 
   function addProduct(p: Product) {
@@ -127,6 +132,20 @@ export function SalesPage() {
     const r = add(taken > 0 ? { ...p, stock_qty: p.stock_qty - taken } : p)
     if (r === 'out') toast(`${p.name} is out of stock`, 'error')
     else if (r === 'max') toast(`Only ${p.stock_qty} ${p.name} in stock`, 'error')
+    return r
+  }
+
+  // Phone camera scans: exact SKU / barcode only (no fuzzy name match).
+  function addByCode(code: string): ScanFeedback {
+    const q = code.toLowerCase()
+    const b = bundles.find((x) => x.active && x.sku?.toLowerCase() === q)
+    const p = b ? null : products.find((x) => x.active && x.sku?.toLowerCase() === q)
+    const item = b ?? p
+    if (!item) return { ok: false, text: `No product with code ${code}` }
+    const r = b ? addBundle_(b) : addProduct(p!)
+    if (r === 'out') return { ok: false, text: `${item.name} is out of stock` }
+    if (r === 'max') return { ok: false, text: `No more ${item.name} in stock` }
+    return { ok: true, text: `Added ${item.name} ✓` }
   }
 
   // Barcode scanners type the code then press Enter.
@@ -191,6 +210,10 @@ export function SalesPage() {
               title="Reprint the last receipt from this device" aria-label="Reprint last receipt" icon={<Printer className="size-5" />}>
               <span className="hidden sm:inline">Reprint last</span>
             </Button>
+            {canUseCamera && (
+              <Button variant="secondary" className="h-13 shrink-0 rounded-2xl px-3.5 shadow-card" onClick={() => setScanOpen(true)}
+                title="Scan a barcode with the camera" aria-label="Scan with camera" icon={<ScanBarcode className="size-5" />} />
+            )}
           </div>
           <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 sm:-mx-4 sm:px-4">
             {['', ...(bundleCount ? [BUNDLES] : []), ...categories].map((c) => {
@@ -252,6 +275,7 @@ export function SalesPage() {
         </div>
       )}
 
+      <CameraScanner open={scanOpen} onClose={() => setScanOpen(false)} onCode={addByCode} title="Scan to add to cart" />
       <LineEditDialog productId={editing} maxQty={editing ? maxQty.get(editing) ?? 0 : 0} onClose={() => setEditing(null)} />
       <BillDiscountDialog open={billOpen} subtotal={totals.subtotal} onClose={() => setBillOpen(false)} />
       <PaymentDialog

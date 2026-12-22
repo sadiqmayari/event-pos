@@ -1,6 +1,6 @@
 import { twMerge } from 'tailwind-merge'
 import { X } from 'lucide-react'
-import { useEffect, type ButtonHTMLAttributes, type ComponentProps, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useEffect, useRef, type ButtonHTMLAttributes, type ComponentProps, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 
 /** Join class names; later Tailwind classes override earlier conflicting ones (e.g. w-auto beats w-full). */
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -111,9 +111,15 @@ export function Badge({ tone = 'slate', children, className }: { tone?: Tone; ch
 export function Modal({
   open, onClose, title, children, footer, size = 'md',
 }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; size?: 'sm' | 'md' | 'lg' | 'xl' }) {
+  const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    // Only the top-most dialog closes on Escape (e.g. the camera scanner over the product form).
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      const all = document.querySelectorAll('[role="dialog"]')
+      if (all[all.length - 1] === ref.current) onClose()
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
@@ -122,7 +128,7 @@ export function Modal({
   return (
     <div className="fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-slate-900/50 backdrop-blur-[2px] sm:items-center sm:p-4"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div role="dialog" aria-modal="true" aria-label={title}
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title}
         className={cx('flex max-h-[94dvh] w-full animate-sheet-up flex-col rounded-t-3xl bg-white shadow-pop sm:rounded-3xl', w)}>
         <div className="flex justify-center pt-2.5 sm:hidden" aria-hidden><span className="h-1.5 w-10 rounded-full bg-slate-300" /></div>
         <div className="flex items-center justify-between gap-3 px-5 pt-2 pb-3 sm:pt-4">

@@ -6,6 +6,10 @@ import { parseRs } from '../../lib/money'
 import { Button, ErrorBox, Field, Input, Modal } from '../../components/ui'
 import { useToast } from '../../components/Toast'
 import { useUpsertProductInCache } from './useProducts'
+import { ScanBarcode } from 'lucide-react'
+import { CameraScanner } from '../../components/CameraScanner'
+
+const canUseCamera = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
 interface Props {
   open: boolean
@@ -19,6 +23,7 @@ export function ProductFormDialog({ open, product, categories, onClose }: Props)
   const upsertCache = useUpsertProductInCache()
   const [name, setName] = useState('')
   const [sku, setSku] = useState('')
+  const [scanOpen, setScanOpen] = useState(false)
   const [category, setCategory] = useState('')
   const [price, setPrice] = useState('')
   const [threshold, setThreshold] = useState('5')
@@ -127,8 +132,16 @@ export function ProductFormDialog({ open, product, categories, onClose }: Props)
           <Field label="Name *"><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} required /></Field>
         </div>
         <Field label="SKU / barcode" hint="Optional. Must be unique.">
-          <Input value={sku} onChange={(e) => setSku(e.target.value)} />
+          <div className="flex gap-2">
+            <Input value={sku} onChange={(e) => setSku(e.target.value)} className="flex-1" />
+            {canUseCamera && (
+              <Button type="button" variant="secondary" className="shrink-0 px-3" onClick={() => setScanOpen(true)}
+                aria-label="Scan barcode with camera" title="Scan barcode with camera" icon={<ScanBarcode className="size-5" />} />
+            )}
+          </div>
         </Field>
+        <CameraScanner open={scanOpen} continuous={false} title="Scan the product's barcode"
+          onClose={() => setScanOpen(false)} onCode={(code) => { setSku(code); setScanOpen(false) }} />
         <Field label="Category">
           <Input list="category-list" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="General" />
           <datalist id="category-list">{categories.map((c) => <option key={c} value={c} />)}</datalist>
