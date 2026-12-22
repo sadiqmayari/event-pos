@@ -154,7 +154,8 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
         // visible part of the frame under object-cover
         const ew = video.clientWidth || vw, eh = video.clientHeight || vh
         const fit = Math.max(ew / vw, eh / vh)
-        const sw = Math.min(vw, ew / fit) * CROP, sh = Math.min(vh, eh / fit) * CROP
+        // the docked strip is short and wide: read a taller area than shown, so a whole QR code fits
+        const sw = Math.min(vw, ew / fit) * CROP, sh = Math.min(vh, Math.max(eh / fit * CROP, sw * 0.75))
         const scale = Math.min(1, MAX_DECODE_WIDTH / sw)
         canvas.width = Math.round(sw * scale); canvas.height = Math.round(sh * scale)
         ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height)
