@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import { cx, Modal } from './ui'
+import { AppLogo } from './AppLogo'
 import { OfflineBanner, OfflineStatus } from '../features/offline/OfflineStatus'
 import { StationBadge } from '../features/receipts/StationPanel'
 import { useCurrentEvent } from '../features/events/useEvents'
@@ -129,7 +130,7 @@ export function Layout() {
 }
 
 function Logo() {
-  return <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-teal-700 text-[13px] font-extrabold text-white">Rs</div>
+  return <AppLogo className="size-9 drop-shadow-sm" />
 }
 
 function Brand() {

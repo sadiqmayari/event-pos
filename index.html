@@ -17,8 +17,8 @@
       .sp{--d:2s;height:100%;background:radial-gradient(ellipse at top,#f0fdfa,#f8fafc 65%);display:grid;place-items:center;font-family:"Inter Variable",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#0f172a}
       .sp .wrap{display:grid;justify-items:center;gap:6px;width:min(78%,360px)}
       .sp .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;margin-bottom:6px}
-      .sp .logo{width:30px;height:30px;border-radius:9px;background:#0f766e;color:#fff;display:grid;place-items:center;font-size:12px}
-      .sp svg{width:100%;height:auto;overflow:visible}
+      .sp .logo{width:32px;height:32px;flex:none}
+      .sp .wrap>svg{width:100%;height:auto;overflow:visible}
       .sp .tabs{display:flex;gap:14px;font-size:12px;font-weight:600;color:#94a3b8}
       .sp .cap{font-size:13px;color:#64748b;margin-top:2px}
       .sp g,.sp rect,.sp line,.sp path,.sp circle,.sp text{transform-box:fill-box;transform-origin:center}
@@ -62,7 +62,7 @@
   </head>
   <body class="bg-canvas text-ink antialiased">
     <div id="splash" class="sp run" role="status" aria-label="Loading Event POS"><div class="wrap">
-      <div class="brand"><div class="logo">Rs</div>Event POS</div>
+      <div class="brand"><svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#0f766e"/><rect x="48" y="96" width="416" height="44" rx="16" fill="#134e4a"/><g fill="#fcd34d"><circle cx="96" cy="118" r="8"/><circle cx="160" cy="118" r="8"/><circle cx="224" cy="118" r="8"/><circle cx="288" cy="118" r="8"/><circle cx="352" cy="118" r="8"/><circle cx="416" cy="118" r="8"/></g><path d="M64 140h64v38a32 24 0 0 1-64 0z" fill="#fff"/><path d="M128 140h64v38a32 24 0 0 1-64 0z" fill="#14b8a6"/><path d="M192 140h64v38a32 24 0 0 1-64 0z" fill="#fff"/><path d="M256 140h64v38a32 24 0 0 1-64 0z" fill="#14b8a6"/><path d="M320 140h64v38a32 24 0 0 1-64 0z" fill="#fff"/><path d="M384 140h64v38a32 24 0 0 1-64 0z" fill="#14b8a6"/><path d="M166 236h180v180l-22.5 18-22.5-18-22.5 18-22.5-18-22.5 18-22.5-18-22.5 18-22.5-18z" fill="#fff"/><text x="256" y="346" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="100" font-weight="800" fill="#0f766e">Rs</text><rect x="200" y="372" width="112" height="12" rx="6" fill="#99f6e4"/></svg>Event POS</div>
       <svg viewBox="0 0 200 120" aria-hidden="true">
         <g class="s1">
           <rect x="44" y="18" width="112" height="84" rx="10" fill="#fff" stroke="#e2e8f0"/>

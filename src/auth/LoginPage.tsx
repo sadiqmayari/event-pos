@@ -4,6 +4,7 @@ import { useAuth } from './AuthProvider'
 import { Eye, EyeOff, Lock, Mail } from 'lucide-react'
 import { Button, ErrorBox, Field, Input } from '../components/ui'
 import { LoginArt } from './LoginArt'
+import { AppLogo } from '../components/AppLogo'
 
 export function LoginPage() {
   const { session, signIn } = useAuth()
@@ -35,7 +36,7 @@ export function LoginPage() {
       <div className="relative z-10 -mt-12 flex justify-center px-4 pb-6 md:mt-0 md:items-center md:p-8">
       <form onSubmit={onSubmit} className="w-full max-w-sm space-y-4 rounded-3xl border border-line bg-white p-6 shadow-pop sm:p-8">
         <div className="text-center">
-          <div className="mx-auto mb-2 grid size-14 place-items-center rounded-2xl bg-teal-600 text-xl font-extrabold text-white shadow-card">Rs</div>
+          <AppLogo className="mx-auto mb-2 block size-14 drop-shadow-md" />
           <h1 className="text-2xl font-extrabold tracking-tight">Event POS</h1>
           <p className="text-muted">Log in to start selling</p>
         </div>
