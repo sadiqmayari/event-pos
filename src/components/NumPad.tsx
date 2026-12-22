@@ -21,12 +21,12 @@ export function NumPad({ value, onChange, maxLength = 9, className }: {
       {KEYS.map((k) => (
         <button key={k} type="button" onClick={() => press(k)}
           aria-label={k === '⌫' ? 'Delete' : undefined}
-          className="h-15 rounded-2xl border border-line bg-white text-2xl font-semibold text-ink shadow-xs transition-transform active:scale-95 active:bg-slate-100">
+          className="h-12 rounded-2xl border max-[380px]:h-11 md:h-15 border-line bg-white text-2xl font-semibold text-ink shadow-xs transition-transform active:scale-95 active:bg-slate-100">
           {k}
         </button>
       ))}
       <button type="button" onClick={() => press('C')}
-        className="col-span-3 h-11 rounded-2xl bg-slate-100 text-base font-semibold text-slate-600 active:bg-slate-200">
+        className="col-span-3 h-10 rounded-2xl max-[380px]:h-9 md:h-11 bg-slate-100 text-base font-semibold text-slate-600 active:bg-slate-200">
         Clear
       </button>
     </div>

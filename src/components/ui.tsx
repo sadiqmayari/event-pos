@@ -129,7 +129,7 @@ export function Modal({
     <div className="fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-slate-900/50 backdrop-blur-[2px] sm:items-center sm:p-4"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={title}
-        className={cx('flex max-h-[94dvh] w-full animate-sheet-up flex-col rounded-t-3xl bg-white shadow-pop sm:rounded-3xl', w)}>
+        className={cx('flex max-h-[98dvh] w-full animate-sheet-up sm:max-h-[94dvh] flex-col rounded-t-3xl bg-white shadow-pop sm:rounded-3xl', w)}>
         <div className="flex justify-center pt-2.5 sm:hidden" aria-hidden><span className="h-1.5 w-10 rounded-full bg-slate-300" /></div>
         <div className="flex items-center justify-between gap-3 px-5 pt-2 pb-3 sm:pt-4">
           <h2 className="text-lg font-bold tracking-tight text-ink">{title}</h2>

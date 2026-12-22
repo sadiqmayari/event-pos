@@ -117,7 +117,7 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
       footer={phase.kind === 'error' ? null : <div className="flex w-full gap-2 sm:w-auto">
         <Button variant="secondary" size="lg" className="px-5" onClick={close} disabled={saving}>Back</Button>
         <Button variant="success" size="lg" className="flex-1 font-extrabold sm:min-w-64" busy={saving} disabled={Boolean(problem)} onClick={() => void complete()}>
-          {saving ? 'Saving…' : `Complete sale · ${formatRs(total)}`}
+          {saving ? 'Saving…' : <>Complete sale<span className="hidden min-[400px]:inline"> · {formatRs(total)}</span></>}
         </Button>
       </div>}>
       {phase.kind === 'error' ? (
@@ -125,12 +125,13 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
           onFixStock={(s) => { onFixStock(s); onClose() }}
           onFixPrices={(c) => { onFixPrices(c); onClose() }} />
       ) : (
-        <div className={cx('grid gap-6 md:grid-cols-[1fr_320px]', saving && 'pointer-events-none opacity-60')}>
-          <div className="space-y-4">
+        <div className={cx('grid gap-3 md:grid-cols-[1fr_320px] md:gap-6', saving && 'pointer-events-none opacity-60')}>
+          {/* phones: compact so the keypad and Complete sale fit without scrolling */}
+          <div className="space-y-3 md:space-y-4">
             <div className="grid grid-cols-3 gap-2">
               {(['cash', 'card', 'split'] as PaymentMethod[]).map((m) => (
                 <button key={m} type="button" onClick={() => { setMethod(m); setField(m === 'split' ? 'card' : 'received') }}
-                  className={cx('flex h-16 items-center justify-center gap-2 rounded-2xl border-2 text-base font-bold capitalize transition-colors sm:text-lg',
+                  className={cx('flex h-12 items-center justify-center gap-2 rounded-2xl border-2 text-[15px] font-bold capitalize transition-colors md:h-16 md:text-lg',
                     method === m ? 'border-teal-700 bg-teal-700 text-white shadow-md shadow-teal-700/20' : 'border-line bg-white text-slate-700 hover:border-slate-300')}>
                   {m === 'cash' ? <Banknote className="size-5" aria-hidden /> : m === 'card' ? <CreditCard className="size-5" aria-hidden /> : null}
                   {m === 'split' ? 'Cash + Card' : m}
@@ -138,38 +139,51 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
               ))}
             </div>
 
-            {method === 'split' && (
-              <AmountBox label="Card amount" value={card ? formatRs(cardN) : 'Tap & enter'} active={field === 'card'} onClick={() => setField('card')} />
-            )}
             {method !== 'card' && (
               <>
-                {method === 'split' && <Row label="Cash part" value={formatRs(cashDue)} />}
-                <AmountBox label="Cash received" value={received === '' ? `${formatRs(cashDue)} (exact)` : formatRs(receivedN)}
-                  active={field === 'received'} onClick={() => setField('received')} />
-                <div className="flex flex-wrap gap-2">
-                  {quickCash(cashDue).map((v) => (
-                    <button key={v} type="button" onClick={() => { setReceived(String(v)); setField('received') }}
-                      className="h-12 min-w-24 rounded-full border border-line bg-white px-4 font-bold tabular-nums shadow-xs active:bg-slate-100">
-                      {v === cashDue ? 'Exact' : formatRs(v)}
-                    </button>
-                  ))}
-                </div>
-                <div className={cx('rounded-2xl p-4 text-center', change > 0 ? 'bg-amber-50 ring-1 ring-amber-200' : 'bg-slate-50 ring-1 ring-line')}>
-                  <div className="text-sm font-semibold text-slate-600">Change to give</div>
-                  <div className="text-4xl font-extrabold tracking-tight tabular-nums">{formatRs(change)}</div>
+                {/* phones: boxes side by side; larger screens: stacked */}
+                <div className="grid grid-cols-2 gap-2 md:grid-cols-1 md:gap-4">
+                  {method === 'split' && <>
+                    <AmountBox label="Card amount" value={card ? formatRs(cardN) : 'Enter'} active={field === 'card'} onClick={() => setField('card')} />
+                    <div className="hidden md:block"><Row label="Cash part" value={formatRs(cashDue)} /></div>
+                  </>}
+                  <AmountBox label="Cash received" value={received === '' ? formatRs(cashDue) : formatRs(receivedN)}
+                    hint={received === '' ? 'exact' : undefined} active={field === 'received'} onClick={() => setField('received')} />
+                  <div className={cx('rounded-2xl px-3 py-2 md:order-last md:block md:p-4 md:text-center',
+                    'flex flex-col justify-center',
+                    change > 0 ? 'bg-amber-50 ring-1 ring-amber-200' : 'bg-slate-50 ring-1 ring-line')}>
+                    <div className="text-xs font-semibold text-slate-600 md:text-sm">
+                      Change to give
+                    </div>
+                    <div className="text-2xl font-extrabold tracking-tight whitespace-nowrap tabular-nums max-[380px]:text-xl md:text-4xl">{formatRs(change)}</div>
+                  </div>
+                  {/* phones, cash + card: card reference sits beside the change box */}
+                  {method === 'split' && (
+                    <Input value={cardRef} maxLength={30} onChange={(e) => setCardRef(e.target.value)} aria-label="Card last 4 digits or reference (optional)"
+                      placeholder="Card last 4 / ref" className="h-full md:hidden" />
+                  )}
+                  <div className={cx('no-scrollbar col-span-2 -mx-1 flex gap-2 overflow-x-auto px-1 md:col-span-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0',
+                    method === 'split' && 'max-md:hidden')}>
+                    {quickCash(cashDue).map((v) => (
+                      <button key={v} type="button" onClick={() => { setReceived(String(v)); setField('received') }}
+                        className="h-10 shrink-0 rounded-full border border-line bg-white px-4 font-bold tabular-nums shadow-xs active:bg-slate-100 md:h-12 md:min-w-24">
+                        {v === cashDue ? 'Exact' : formatRs(v)}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </>
             )}
             {method !== 'cash' && (
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium text-slate-700">Card last 4 digits or reference (optional)</span>
-                <Input value={cardRef} maxLength={30} onChange={(e) => setCardRef(e.target.value)} placeholder="e.g. 4821" />
-                <span className="mt-1 block text-xs text-slate-500">
+              <label className={cx('block', method === 'split' && 'max-md:hidden')}>
+                <span className="mb-1 block text-sm font-medium text-slate-700 max-md:sr-only">Card last 4 digits or reference (optional)</span>
+                <Input value={cardRef} maxLength={30} onChange={(e) => setCardRef(e.target.value)} placeholder="Card last 4 digits / ref (optional)" />
+                <span className={cx('mt-1 block text-xs text-slate-500', method === 'split' && 'max-md:hidden')}>
                   Charge {formatRs(method === 'split' ? cardN : total)} on the bank card machine first, then complete the sale here.
                 </span>
               </label>
             )}
-            {problem && (received !== '' || method === 'split') && <p className="text-rose-600">{problem}</p>}
+            {problem && (received !== '' || (method === 'split' && card !== '')) && <p className="text-sm text-rose-600 md:text-base">{problem}</p>}
           </div>
 
           {method !== 'card' ? (
@@ -190,13 +204,13 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
   )
 }
 
-function AmountBox({ label, value, active, onClick }: { label: string; value: string; active: boolean; onClick: () => void }) {
+function AmountBox({ label, value, hint, active, onClick }: { label: string; value: string; hint?: string; active: boolean; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick}
-      className={cx('flex w-full items-center justify-between rounded-2xl border-2 bg-white px-4 py-3 text-left',
+      className={cx('flex w-full flex-col items-start rounded-2xl border-2 bg-white px-3 py-2 text-left md:flex-row md:items-center md:justify-between md:px-4 md:py-3',
         active ? 'border-teal-600 ring-4 ring-teal-600/15' : 'border-slate-200')}>
-      <span className="text-sm font-medium text-slate-600">{label}</span>
-      <span className="text-2xl font-bold tabular-nums">{value}</span>
+      <span className="text-xs font-medium text-slate-600 md:text-sm">{label}{hint && <span className="hidden text-slate-400 min-[400px]:inline"> · {hint}</span>}</span>
+      <span className="text-2xl font-bold whitespace-nowrap tabular-nums max-[380px]:text-xl">{value}</span>
     </button>
   )
 }
