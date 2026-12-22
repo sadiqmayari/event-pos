@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { Flashlight, FlashlightOff, X } from 'lucide-react'
+import { Flashlight, FlashlightOff, SwitchCamera, X } from 'lucide-react'
 import { Button, cx, Modal } from './ui'
 
 export interface ScanFeedback { ok: boolean; text: string; sub?: string }
@@ -15,8 +15,10 @@ const MIN_GAP_MS = 500
 /** Share of the on-screen picture that is read (the picture is cropped to fill its box, so only what is visible counts). */
 const CROP = 0.9
 const MAX_DECODE_WIDTH = 960
-/** Remembers the phone's main back camera (some phones open a blurry wide-angle or fixed-focus lens by default). */
-const CAMERA_KEY = 'event-pos-camera'
+/** The back camera the cashier picked with the switch button (phones with several lenses). Empty = phone's default. */
+const CAMERA_KEY = 'event-pos-camera-pick'
+// an earlier version picked a lens by itself and saved it; that could pick one that can't read, so forget it
+try { localStorage.removeItem('event-pos-camera') } catch { /* storage unavailable */ }
 /** After this long with nothing read, extra (slower) ways of reading are tried and a tip is shown. */
 const STRUGGLE_MS = 1500
 const TIP_MS = 7000
@@ -90,6 +92,8 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
   const [dark, setDark] = useState(false)
   const [struggling, setStruggling] = useState(false)
   const trackRef = useRef<MediaStreamTrack | null>(null)
+  const [camId, setCamId] = useState<string | null>(() => { try { return localStorage.getItem(CAMERA_KEY) } catch { return null } })
+  const [cams, setCams] = useState<string[]>([])
   const torchRef = useRef(torch)
   useEffect(() => { torchRef.current = torch })
   /** Once the cashier turns the light off themselves, don't switch it on again by itself. */
@@ -136,21 +140,18 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
         video: deviceId ? { deviceId: { exact: deviceId }, ...size } : { facingMode: { ideal: 'environment' }, ...size },
       })
       try {
-        const saved = localStorage.getItem(CAMERA_KEY) ?? undefined
-        stream = await open(saved).catch((e) => { if (!saved) throw e; localStorage.removeItem(CAMERA_KEY); return open() })
-        if (!saved) {
-          // Android lists the main back camera as "camera2 0, facing back"; the default can be a wide-angle lens that can't focus close.
-          const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput')
-          const main = cams.find((d) => /camera2 0\b/.test(d.label) && /back/i.test(d.label))
-          if (main) {
-            localStorage.setItem(CAMERA_KEY, main.deviceId)
-            if (stream.getVideoTracks()[0]?.getSettings().deviceId !== main.deviceId) {
-              stream.getTracks().forEach((t) => t.stop())
-              stream = await open(main.deviceId).catch(() => open())
-            }
-          }
-        }
+        stream = await open(camId ?? undefined).catch((e) => {
+          if (!camId) throw e
+          try { localStorage.removeItem(CAMERA_KEY) } catch { /* ignore */ }
+          return open()
+        })
       } catch (e) { if (!stopped) { setError(cameraError(e)); setStarting(false) } return }
+      // back cameras, for the switch button (labels are only known after the camera is allowed)
+      void navigator.mediaDevices.enumerateDevices().then((list) => {
+        const video = list.filter((d) => d.kind === 'videoinput' && d.deviceId)
+        const back = video.filter((d) => /back|rear|environment/i.test(d.label))
+        if (!stopped) setCams((back.length ? back : video).map((d) => d.deviceId))
+      }).catch(() => {})
       if (stopped) { stream.getTracks().forEach((t) => t.stop()); return }
       const video = videoRef.current!
       const track = stream.getVideoTracks()[0]
@@ -221,6 +222,7 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
       let read: (c: HTMLCanvasElement, hard: boolean) => Promise<string | null>
       /** A second way of turning the picture into black and white (better for blurry codes); ZXing only. */
       let readGlobal: ((c: HTMLCanvasElement) => string | null) | null = null
+      const native = !!(Native && formats.length)
       if (Native && formats.length) {
         const detector = new Native({ formats })
         read = async (c) => (await detector.detect(c))[0]?.rawValue ?? null
@@ -272,7 +274,7 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
               const t0 = performance.now()
               let code = await read(c, false)
               // slow phone: read smaller pictures so the camera keeps up
-              if (performance.now() - t0 > 140 && ++slowFrames > 5 && maxWidth > 640) { maxWidth = 640; slowFrames = 0 }
+              if (!native && performance.now() - t0 > 140 && ++slowFrames > 5 && maxWidth > 640) { maxWidth = 640; slowFrames = 0 }
               const idle = Date.now() - lastReadAt
               if (!code && isDark) { enhance(ctx, c.width, c.height); code = await read(c, true) }
               else if (!code && idle > STRUGGLE_MS && (frame++ & 1)) { code = await extras[extra](c); extra = (extra + 1) % extras.length }
@@ -292,7 +294,7 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
       window.clearTimeout(timer)
       stream?.getTracks().forEach((t) => t.stop())
     }
-  }, [active, videoRef])
+  }, [active, videoRef, camId])
 
   async function toggleTorch() {
     if (!torch) return
@@ -315,7 +317,15 @@ function useBarcodeCamera(videoRef: RefObject<HTMLVideoElement | null>, active: 
       }, 1200)).catch(() => {})
   }
 
-  return { error, starting, feedback, torch, toggleTorch, dark, struggling, refocus }
+  /** Next back camera (phones with several lenses: one of them may focus better). */
+  const switchCamera = cams.length > 1 ? () => {
+    const cur = trackRef.current?.getSettings().deviceId ?? camId
+    const next = cams[(cams.indexOf(cur ?? '') + 1) % cams.length]
+    try { localStorage.setItem(CAMERA_KEY, next) } catch { /* ignore */ }
+    setCamId(next)
+  } : null
+
+  return { error, starting, feedback, torch, toggleTorch, dark, struggling, refocus, switchCamera, camNo: cams.indexOf(trackRef.current?.getSettings().deviceId ?? camId ?? '') + 1, camCount: cams.length }
 }
 
 function ScanWindow({ className }: { className?: string }) {
@@ -323,6 +333,16 @@ function ScanWindow({ className }: { className?: string }) {
     <div className={cx('pointer-events-none absolute inset-x-[10%] inset-y-[14%] rounded-xl border-2 border-white/90 shadow-[0_0_0_999px_rgba(15,23,42,0.4)]', className)}>
       <div className="absolute inset-x-2 top-1/2 h-0.5 animate-pulse rounded-full bg-rose-500 shadow-[0_0_8px_2px_rgba(244,63,94,0.7)]" />
     </div>
+  )
+}
+
+function LensButton({ onClick, no, count }: { onClick: (() => void) | null; no: number; count: number }) {
+  if (!onClick) return null
+  return (
+    <button type="button" onClick={onClick} aria-label="Switch camera lens"
+      className="absolute right-2 bottom-2 flex h-10 items-center gap-1.5 rounded-full bg-black/55 px-3 text-xs font-bold text-white">
+      <SwitchCamera className="size-4" /> Lens {Math.max(no, 1)}/{count}
+    </button>
   )
 }
 
@@ -342,7 +362,7 @@ export function CameraScanner({ open, onClose, onCode, title = 'Scan a barcode' 
   open: boolean; onClose: () => void; onCode: (code: string) => ScanFeedback | void; title?: string
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
-  const { error, starting, feedback, torch, toggleTorch, dark, struggling, refocus } = useBarcodeCamera(videoRef, open, onCode)
+  const { error, starting, feedback, torch, toggleTorch, dark, struggling, refocus, switchCamera, camNo, camCount } = useBarcodeCamera(videoRef, open, onCode)
   return (
     <Modal open={open} onClose={onClose} title={title} size="md" footer={<Button onClick={onClose}>Cancel</Button>}>
       {error ? <div className="rounded-2xl bg-rose-50 p-4 text-sm font-medium text-rose-700">{error}</div> : (
@@ -352,10 +372,11 @@ export function CameraScanner({ open, onClose, onCode, title = 'Scan a barcode' 
             <ScanWindow />
             {starting && <div className="absolute inset-0 grid place-items-center text-sm font-medium text-white/80">Starting camera…</div>}
             <TorchButton torch={torch} dark={dark} onClick={() => void toggleTorch()} />
+            <LensButton onClick={switchCamera} no={camNo} count={camCount} />
           </div>
           <p className={cx('min-h-6 text-center text-sm font-semibold', !feedback ? 'text-muted' : feedback.ok ? 'text-emerald-700' : 'text-rose-600')}>
             {feedback ? feedback.text : dark && !torch?.on ? 'It is dark. Move to more light or hold the code closer.'
-              : struggling ? 'Not reading? Hold it a little further away (15–20 cm) and keep it still, or tap the picture to focus.'
+              : struggling ? `Not reading? Hold it 15–20 cm away and keep it still, or tap the picture to focus.${switchCamera ? ' Or try another lens.' : ''}`
               : 'Hold the barcode or QR code inside the box. It scans by itself.'}
           </p>
         </div>
@@ -369,7 +390,7 @@ export function DockedScanner({ active, onCode, onClose, cartLine }: {
   active: boolean; onCode: (code: string) => ScanFeedback | void; onClose: () => void; cartLine: string
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
-  const { error, starting, feedback, torch, toggleTorch, dark, struggling, refocus } = useBarcodeCamera(videoRef, active, onCode)
+  const { error, starting, feedback, torch, toggleTorch, dark, struggling, refocus, switchCamera, camNo, camCount } = useBarcodeCamera(videoRef, active, onCode)
   // Flash the result for a moment, then go back to the hint.
   const [shown, setShown] = useState<ScanFeedback | null>(null)
   useEffect(() => {
@@ -389,6 +410,7 @@ export function DockedScanner({ active, onCode, onClose, cartLine }: {
           <ScanWindow className="inset-x-[12%] inset-y-[10%]" />
           {starting && <div className="absolute inset-0 grid place-items-center text-sm font-medium text-white/80">Starting camera…</div>}
           <TorchButton torch={torch} dark={dark} onClick={() => void toggleTorch()} />
+            <LensButton onClick={switchCamera} no={camNo} count={camCount} />
         </div>
       )}
       {/* result bar: big and clear, with the running cart total */}
@@ -396,7 +418,7 @@ export function DockedScanner({ active, onCode, onClose, cartLine }: {
         !shown ? 'bg-slate-800 text-white/80' : shown.ok ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white')} aria-live="polite">
         <span className="min-w-0 truncate text-[15px] font-bold">
           {shown ? shown.text : dark && !torch?.on ? (torch ? 'Dark here — tap the light' : 'Dark here — hold the code closer')
-            : struggling ? 'Not reading? Hold it 15–20 cm away, keep still, or tap the picture'
+            : struggling ? switchCamera ? 'Not reading? Hold 15–20 cm away or try another lens' : 'Not reading? Hold it 15–20 cm away, keep still, or tap the picture'
             : 'Show one item at a time. It adds once.'}
           {shown?.sub && <span className="ml-2 font-semibold opacity-90">{shown.sub}</span>}
         </span>
