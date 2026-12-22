@@ -14,16 +14,17 @@ import { pendingQtyByProduct, useOutbox } from '../offline/outbox'
 import { useCurrentEvent } from '../events/useEvents'
 import { useAuth } from '../../auth/AuthProvider'
 import { Link } from 'react-router'
-import { ProductGrid } from './ProductGrid'
+import { ProductGrid, QuickPicks } from './ProductGrid'
 import { CartPanel } from './CartPanel'
 import { LineEditDialog } from './LineEditDialog'
 import { BillDiscountDialog } from './BillDiscountDialog'
 import { PaymentDialog, runPrint } from './PaymentDialog'
 import { getLastSale } from './submitSale'
 import { MyCashDue } from '../collect/MyCashDue'
-import { CameraScanner, type ScanFeedback } from '../../components/CameraScanner'
+import { canUseCamera, DockedScanner, type ScanFeedback } from '../../components/CameraScanner'
+import { useTopSellers } from './useTopSellers'
 
-const canUseCamera = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
+const SCAN_MODE_KEY = 'event-pos-scan-mode'
 
 export function SalesPage() {
   const toast = useToast()
@@ -39,7 +40,9 @@ export function SalesPage() {
   const { lines, billDiscount, add, addBundle, setQty, remove, setPrice } = useCart()
   const { bundles } = useBundles()
   const [search, setSearch] = useState('')
-  const [scanOpen, setScanOpen] = useState(false)
+  // Camera scan mode stays on (per device) until switched off, so phones don't reopen the camera for every customer.
+  const [scanMode, setScanModeState] = useState(() => canUseCamera && localStorage.getItem(SCAN_MODE_KEY) === '1')
+  const setScanMode = (on: boolean) => { setScanModeState(on); try { localStorage.setItem(SCAN_MODE_KEY, on ? '1' : '0') } catch { /* ignore */ } }
   const [category, setCategory] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
   const [billOpen, setBillOpen] = useState(false)
@@ -59,6 +62,9 @@ export function SalesPage() {
 
   const productsById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
   const totals = useMemo(() => computeTotals(lines, billDiscount), [lines, billDiscount])
+  const topIds = useTopSellers(currentEvent?.id ?? null)
+  const quickPicks = useMemo(() => topIds.map((id) => products.find((p) => p.id === id))
+    .filter((p): p is Product => !!p && p.active).slice(0, 6), [topIds, products])
   // units of each product the cart already uses (loose items + bundle components)
   const usage = useMemo(() => cartProductUsage(lines), [lines])
   const bundlesById = useMemo(() => new Map(bundles.map((b) => [b.id, b])), [bundles])
@@ -145,7 +151,7 @@ export function SalesPage() {
     const r = b ? addBundle_(b) : addProduct(p!)
     if (r === 'out') return { ok: false, text: `${item.name} is out of stock` }
     if (r === 'max') return { ok: false, text: `No more ${item.name} in stock` }
-    return { ok: true, text: `Added ${item.name} ✓` }
+    return { ok: true, text: `✓ ${item.name}`, sub: formatRs(item.price) }
   }
 
   // Barcode scanners type the code then press Enter.
@@ -211,10 +217,15 @@ export function SalesPage() {
               <span className="hidden sm:inline">Reprint last</span>
             </Button>
             {canUseCamera && (
-              <Button variant="secondary" className="h-13 shrink-0 rounded-2xl px-3.5 shadow-card" onClick={() => setScanOpen(true)}
-                title="Scan a barcode with the camera" aria-label="Scan with camera" icon={<ScanBarcode className="size-5" />} />
+              <Button variant={scanMode ? 'primary' : 'secondary'} className="h-13 shrink-0 rounded-2xl px-3.5 shadow-card" onClick={() => setScanMode(!scanMode)}
+                title={scanMode ? 'Turn the camera off' : 'Scan barcodes with the camera'} aria-pressed={scanMode}
+                aria-label="Scan with camera" icon={<ScanBarcode className="size-5" />} />
             )}
           </div>
+          {scanMode && (
+            <DockedScanner active={!payOpen && !cartOpenMobile && !billOpen && !editing} onCode={addByCode} onClose={() => setScanMode(false)}
+              cartLine={`${totals.itemsCount} item${totals.itemsCount === 1 ? '' : 's'} · ${formatRs(totals.total)}`} />
+          )}
           <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 sm:-mx-4 sm:px-4">
             {['', ...(bundleCount ? [BUNDLES] : []), ...categories].map((c) => {
               const n = c === '' ? activeCount : c === BUNDLES ? bundleCount : counts.get(c) ?? 0
@@ -237,6 +248,7 @@ export function SalesPage() {
             </div>
           ) : products.length === 0 ? <div className="p-6"><EmptyState title="No products yet">Add products on the Stock page.</EmptyState></div>
             : <>
+              {!search && !category && <QuickPicks products={quickPicks} inCart={usage} onAdd={addProduct} />}
               <BundleTiles tiles={bundleTiles} onAdd={addBundle_} />
               <ProductGrid products={visible} inCart={usage} onAdd={addProduct} />
             </>}
@@ -275,13 +287,12 @@ export function SalesPage() {
         </div>
       )}
 
-      <CameraScanner open={scanOpen} onClose={() => setScanOpen(false)} onCode={addByCode} title="Scan to add to cart" />
       <LineEditDialog productId={editing} maxQty={editing ? maxQty.get(editing) ?? 0 : 0} onClose={() => setEditing(null)} />
       <BillDiscountDialog open={billOpen} subtotal={totals.subtotal} onClose={() => setBillOpen(false)} />
       <PaymentDialog
         open={payOpen}
         totals={totals}
-        onClose={() => { setPayOpen(false); setCartOpenMobile(false); setTimeout(() => searchRef.current?.focus(), 50) }}
+        onClose={() => { setPayOpen(false); setCartOpenMobile(false); if (!scanMode) setTimeout(() => searchRef.current?.focus(), 50) }}
         onFixStock={(shortages) => {
           let bundleHit = false
           for (const s of shortages) {

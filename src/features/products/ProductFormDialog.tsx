@@ -7,9 +7,7 @@ import { Button, ErrorBox, Field, Input, Modal } from '../../components/ui'
 import { useToast } from '../../components/Toast'
 import { useUpsertProductInCache } from './useProducts'
 import { ScanBarcode } from 'lucide-react'
-import { CameraScanner } from '../../components/CameraScanner'
-
-const canUseCamera = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
+import { CameraScanner, canUseCamera } from '../../components/CameraScanner'
 
 interface Props {
   open: boolean
@@ -140,7 +138,7 @@ export function ProductFormDialog({ open, product, categories, onClose }: Props)
             )}
           </div>
         </Field>
-        <CameraScanner open={scanOpen} continuous={false} title="Scan the product's barcode"
+        <CameraScanner open={scanOpen} title="Scan the product's barcode"
           onClose={() => setScanOpen(false)} onCode={(code) => { setSku(code); setScanOpen(false) }} />
         <Field label="Category">
           <Input list="category-list" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="General" />

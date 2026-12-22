@@ -74,3 +74,35 @@ export function ProductGrid({ products, inCart, onAdd }: {
     </div>
   )
 }
+
+/** One-tap row of the event's best sellers, pinned above the grid. */
+export function QuickPicks({ products, inCart, onAdd }: {
+  products: Product[]
+  inCart: Map<string, number>
+  onAdd: (p: Product) => void
+}) {
+  if (!products.length) return null
+  return (
+    <div className="px-3 pt-3 sm:px-4">
+      <p className="mb-1.5 text-xs font-bold tracking-wide text-muted uppercase">Best sellers</p>
+      <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 pb-1 sm:-mx-4 sm:px-4">
+        {products.map((p) => {
+          const qty = inCart.get(p.id) ?? 0
+          const disabled = p.stock_qty - qty <= 0
+          return (
+            <button key={p.id} type="button" onClick={() => onAdd(p)} disabled={disabled}
+              className={cx('flex h-16 w-44 shrink-0 items-center gap-2.5 rounded-2xl border-2 bg-white px-2.5 text-left shadow-card transition-transform duration-100 active:scale-[0.96]',
+                qty > 0 ? 'border-teal-600' : 'border-transparent', disabled && 'cursor-not-allowed opacity-50 active:scale-100')}>
+              <ProductMark name={p.name} category={p.category} className="size-11" />
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block truncate text-sm font-semibold text-ink">{p.name}</span>
+                <span className="block text-[15px] font-extrabold tabular-nums">{formatRs(p.price)}</span>
+              </span>
+              {qty > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-teal-700 px-1.5 text-xs font-bold text-white tabular-nums">{qty}</span>}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
