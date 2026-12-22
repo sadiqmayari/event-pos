@@ -13,6 +13,7 @@ import { SettingsPage } from './features/settings/SettingsPage'
 import { CollectPage } from './features/collect/CollectPage'
 import { PrintHost } from './features/receipts/PrintHost'
 import { UpdateBanner } from './features/offline/UpdateBanner'
+import { SplashGate } from './components/Splash'
 import { supabaseConfigured } from './lib/supabase'
 
 // HashRouter: GitHub Pages has no SPA fallback, so /#/products survives a refresh.
@@ -21,6 +22,7 @@ export default function App() {
   return (
     <HashRouter>
       <AuthProvider>
+        <SplashGate />
         <PrintHost />
         <UpdateBanner />
         <Routes>
