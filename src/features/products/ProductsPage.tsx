@@ -34,8 +34,8 @@ export function ProductsPage() {
     return {
       low: active.filter((p) => stockLevel(p) === 'low').length,
       out: active.filter((p) => stockLevel(p) === 'out').length,
-      units: active.reduce((s, p) => s + p.stock_qty, 0),
-      value: active.reduce((s, p) => s + p.stock_qty * p.price, 0),
+      units: active.reduce((s, p) => s + Math.max(0, p.stock_qty), 0),
+      value: active.reduce((s, p) => s + Math.max(0, p.stock_qty) * p.price, 0),
     }
   }, [products])
 

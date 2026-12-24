@@ -113,7 +113,7 @@ export function ItemSalesReport({ days, eventId }: { days: string[]; eventId: st
                 <td className="px-3 py-2 text-right font-semibold">{r.qty}</td>
                 <td className="px-3 py-2 text-right">{formatRs(r.revenue)}</td>
                 <td className="px-3 py-2 text-right">{totals.revenue ? `${Math.round((r.revenue / totals.revenue) * 1000) / 10}%` : '–'}</td>
-                <td className={cx('px-3 py-2 text-right', r.stock === 0 && 'font-semibold text-rose-600')}>{r.stock ?? '–'}</td>
+                <td className={cx('px-3 py-2 text-right', r.stock !== null && r.stock <= 0 && 'font-semibold text-rose-600')}>{r.stock ?? '–'}</td>
               </tr>
             ))}
             {rows.length === 0 && !sold.isLoading && (

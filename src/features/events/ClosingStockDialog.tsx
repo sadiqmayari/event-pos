@@ -34,6 +34,7 @@ export function ClosingStockDialog({ event, onClose, onDone }: { event: EventRow
   const [error, setError] = useState<string | null>(null)
 
   const withStock = useMemo(() => products.filter((p) => p.stock_qty > 0).sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name)), [products])
+  const oversold = useMemo(() => products.filter((p) => p.stock_qty < 0).sort((a, b) => a.name.localeCompare(b.name)), [products])
   const categories = useMemo(() => [...new Set(withStock.map((p) => p.category))].sort(), [withStock])
   const q = search.trim().toLowerCase()
   const visible = withStock.filter((p) => (!category || p.category === category) && (!q || p.name.toLowerCase().includes(q) || (p.sku ?? '').toLowerCase().includes(q)))
@@ -87,7 +88,7 @@ export function ClosingStockDialog({ event, onClose, onDone }: { event: EventRow
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
         {confirming
           ? <Button variant="danger" busy={busy} onClick={() => void save()}>Yes, set all stock to 0</Button>
-          : <Button disabled={!withStock.length || totals.bad > 0} onClick={() => setConfirming(true)}>Save count</Button>}
+          : <Button disabled={(!withStock.length && !oversold.length) || totals.bad > 0} onClick={() => setConfirming(true)}>Save count</Button>}
       </>}>
       {isLoading ? <div className="grid place-items-center p-10 text-teal-700"><Spinner className="size-8" /></div> : (
         <div className="space-y-4">
@@ -115,7 +116,12 @@ export function ClosingStockDialog({ event, onClose, onDone }: { event: EventRow
           )}
           {error && <ErrorBox>{error}</ErrorBox>}
 
-          {!withStock.length ? (
+          {oversold.length > 0 && (
+            <div className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <b>Sold without recorded stock:</b> {oversold.map((p) => `${p.name} (${-p.stock_qty})`).join(', ')}. Saving the count adds these units as received, so their stock also ends at 0.
+            </div>
+          )}
+          {!withStock.length ? oversold.length > 0 ? null : (
             <p className="rounded-xl bg-emerald-50 px-4 py-3 text-emerald-800">All stock is already 0 — nothing to count.</p>
           ) : <>
             <div className="flex flex-wrap gap-2">

@@ -65,6 +65,8 @@ export interface Settings {
   receipt_footer: string
   opening_float: number
   logo_data_url: string | null
+  /** sell products even when stock is 0 (migration 019) */
+  allow_oversell: boolean
   updated_at: string
 }
 

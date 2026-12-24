@@ -34,6 +34,9 @@ A point-of-sale PWA for a 4-day sales event. React + Vite + TypeScript + Tailwin
    14. `supabase/migrations/014_cash_handover.sql`
    15. `supabase/migrations/015_admin_sales_collected.sql`
    16. `supabase/migrations/016_desk_custom_discount.sql`
+   17. `supabase/migrations/017_stock_closing.sql`
+   18. `supabase/migrations/018_top_sellers.sql`
+   19. `supabase/migrations/019_sell_without_stock.sql`
    9. *(optional, sample data)* `supabase/seed.sql` adds 40 sample products.
    10. *(optional, after creating a staff user)* `supabase/fake_sales.sql` creates 50 fake sales over the last 4 days through the real sale logic. Run `supabase/reset_test_data.sql` **before the event** to delete all test sales, put the sold stock back, and restart invoice numbers at 1.
 4. **Create your own login (first admin only):** open **Authentication → Users → Add user → Create new user**, enter an email and password, and tick *Auto confirm user*. Each new user gets a `profiles` row automatically, with the role **cashier**. Everyone after you is added from the app (step 6).
@@ -166,6 +169,8 @@ Testing tip: run `select public.generate_fake_sales(50, 4);` in the SQL Editor, 
 
 - **Events** (admin, *Events* page): each event has its own products, stock, sales, invoice numbers (starting at #1), cash-ups and reports. Only one event can be open at a time. To start a new one, **close** the current event first. Closing checks for cash still to collect, makes you download a backup and asks you to type CLOSE. When you start a new event you can copy the product catalog (and bundles) from a past one. Copied products start with stock 0. Past events stay viewable, read-only, in Reports and History. You can also copy products later: *Products & stock → Copy from past event* adds a past event's products (stock 0) and, if ticked, its bundles to the open event. Products already there (same SKU, or same name when there's no SKU) are skipped, so pressing it twice is safe.
 - **Discounts** are only given through reasons the admin creates in *Settings → Discount reasons*, such as FOC (free) or PR (percent). Each reason has a kind, a default value, a maximum, and whether it applies to lines, bills or both. Every discount needs a note. Only admins and users with **Can give discounts** ticked (*Staff* page) see the discount buttons. The database enforces this too. *Reports → Discounts* lists every discount with its reason, cashier and note.
+- **Selling without stock** (admin, *Settings → Selling*, off by default): when on, every till can sell products and bundles that are out of stock. Stock goes below 0 to show how many were sold without stock. Adding a delivery brings it back up, and the closing stock count records any remaining shortfall as received. After the closing count, sales without stock are refused even when this is on. Offline sales are checked against the switch when they sync, so leave it on until every till has synced.
+
 - **Bundles** (admin, *Products & stock → Bundles*): a fixed set of products sold at one price, e.g. A + B + C (Rs 6,000) for Rs 5,000. One tap on the sales screen (or scanning the bundle SKU) adds the whole bundle. Stock comes off each product, and the saving is split across the items so the item reports stay exact. The receipt shows the bundle at its price with the items listed underneath. A bundle that has been sold can't be deleted, but you can untick *Active* to hide it.
 
 ### Collect cash desk

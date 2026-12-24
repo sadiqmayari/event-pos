@@ -31,7 +31,7 @@ export function ClosingStockReport({ eventId, eventName, period }: { eventId: st
   const sum = (k: NumKey) => rows.reduce((t, r) => t + r[k], 0)
   const value = (k: NumKey) => rows.reduce((t, r) => t + r[k] * r.price, 0)
   const counted = rows.some((r) => r.trial + r.damaged + r.gift + r.missing + r.returned > 0)
-  const notCounted = rows.reduce((t, r) => t + r.left_now, 0)
+  const notCounted = rows.reduce((t, r) => t + Math.max(0, r.left_now), 0)
 
   function exportCsv() {
     downloadFile(`closing_stock_${eventName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}_${localDateKey()}.csv`, toCsv([

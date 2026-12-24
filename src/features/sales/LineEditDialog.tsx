@@ -5,7 +5,7 @@ import { useCart } from './cartStore'
 import { useCanDiscount, useDiscountReasons } from '../discounts/useDiscountReasons'
 import { discountToDraft, draftToDiscount, ReasonDiscountEditor, type ReasonDraft } from './ReasonDiscountEditor'
 
-export function LineEditDialog({ productId, maxQty, onClose }: { productId: string | null; maxQty: number; onClose: () => void }) {
+export function LineEditDialog({ productId, maxQty, inStock, onClose }: { productId: string | null; maxQty: number; inStock: number; onClose: () => void }) {
   const line = useCart((s) => s.lines.find((l) => l.product_id === productId))
   const { setQty, setLineDiscount, remove } = useCart()
   const canDiscount = useCanDiscount()
@@ -41,7 +41,7 @@ export function LineEditDialog({ productId, maxQty, onClose }: { productId: stri
       </>}>
       <div className="space-y-5">
         <div>
-          <div className="mb-2 text-sm font-medium text-slate-600">Quantity · {formatRs(line.unit_price)} each · {maxQty} in stock</div>
+          <div className="mb-2 text-sm font-medium text-slate-600">Quantity · {formatRs(line.unit_price)} each · {Math.max(0, inStock)} in stock</div>
           <div className="flex items-center gap-3">
             <Button size="lg" variant="secondary" className="w-16 text-2xl" onClick={() => setQtyLocal((q) => Math.max(1, q - 1))}>−</Button>
             <div className="w-20 text-center text-3xl font-bold tabular-nums">{qty}</div>

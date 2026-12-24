@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import type { Settings } from '../../lib/types'
@@ -14,6 +15,7 @@ const DEFAULTS: Settings = {
   receipt_footer: 'Thank you for shopping with us!',
   opening_float: 0,
   logo_data_url: null,
+  allow_oversell: false,
   updated_at: new Date(0).toISOString(),
 }
 
@@ -43,6 +45,20 @@ export function useSettings() {
     initialDataUpdatedAt: 0, // always refetch on mount
     staleTime: 5 * 60_000,
   })
+}
+
+/** Admin switch "sell without stock", kept live so every till follows it straight away. */
+export function useAllowOversell(): boolean {
+  const qc = useQueryClient()
+  const { data } = useSettings()
+  useEffect(() => {
+    const refresh = () => void qc.invalidateQueries({ queryKey: SETTINGS_KEY })
+    const ch = supabase.channel(`settings-live-${crypto.randomUUID()}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'settings' }, refresh)
+      .subscribe((status) => { if (status === 'SUBSCRIBED') refresh() }) // also after a reconnect
+    return () => { void supabase.removeChannel(ch) }
+  }, [qc])
+  return data.allow_oversell
 }
 
 export function useSaveSettings() {

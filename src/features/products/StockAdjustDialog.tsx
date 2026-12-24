@@ -44,7 +44,7 @@ export function StockAdjustDialog({ product, onClose }: { product: Product | nul
     if (!product || !valid) return
     const fullReason = reason === 'Other' ? note.trim() : note.trim() ? `${reason} — ${note.trim()}` : reason
     if (!fullReason) return setError('Please type a reason.')
-    if (newQty !== null && newQty < 0) return setError(`Only ${product.stock_qty} in stock.`)
+    if (mode === 'remove' && newQty !== null && newQty < 0) return setError(`Only ${Math.max(0, product.stock_qty)} in stock.`)
     setBusy(true)
     setError(null)
     const { data, error } = await supabase.rpc('adjust_stock', {

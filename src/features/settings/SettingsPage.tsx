@@ -28,6 +28,7 @@ export function SettingsPage() {
   const [footer, setFooter] = useState(settings.receipt_footer)
   const [logo, setLogo] = useState<string | null>(settings.logo_data_url)
   const [busy, setBusy] = useState(false)
+  const [savingOversell, setSavingOversell] = useState(false)
   const [connecting, setConnecting] = useState<Connection | null>(null)
   const [printerError, setPrinterError] = useState<string | null>(null)
   const [connectedLabel, setConnectedLabel] = useState<string | null>(getTransport()?.label ?? null)
@@ -62,6 +63,18 @@ export function SettingsPage() {
     const res = await printReceipt(sampleSale(profile?.full_name ?? 'Cashier'), { test: true })
     if (res.warning) setPrinterError(res.warning)
     else if (res.via === 'direct') toast('Test receipt sent to printer')
+  }
+
+  async function saveOversell(on: boolean) {
+    setSavingOversell(true)
+    try {
+      await save({ allow_oversell: on })
+      toast(on ? 'Out-of-stock products can now be sold' : 'Out-of-stock products can no longer be sold')
+    } catch (err) {
+      toast(errorMessage(err), 'error')
+    } finally {
+      setSavingOversell(false)
+    }
   }
 
   async function saveReceipt() {
@@ -174,6 +187,20 @@ export function SettingsPage() {
       </section>
 
       {isAdmin && cfg.connection !== 'station' && <StationSetup />}
+
+      {isAdmin && (
+        <section className="space-y-3 rounded-2xl border border-line bg-white p-4 shadow-card sm:p-5">
+          <h2 className="text-lg font-bold">Selling</h2>
+          <label className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
+            <input type="checkbox" className="size-6 shrink-0 accent-teal-700" checked={settings.allow_oversell} disabled={savingOversell}
+              onChange={(e) => void saveOversell(e.target.checked)} />
+            <span>
+              <b>Sell products even if they are out of stock</b>
+              <span className="block text-sm text-slate-600">Applies to every till. Stock goes below 0 (for example −3), so you can see how many were sold without stock.</span>
+            </span>
+          </label>
+        </section>
+      )}
 
       {isAdmin && <DiscountReasonsAdmin />}
 

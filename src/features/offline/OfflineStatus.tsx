@@ -128,7 +128,7 @@ function OutboxDialog({ open, onClose }: { open: boolean; onClose: () => void })
         {items.some((i) => i.status === 'failed') && (
           <ErrorBox>
             A sale “needs attention” when the server refused it — usually because another till sold the last units while this one was offline.
-            Admin: fix the stock on the Stock page (if the goods really were there), then press <b>Retry</b>. Only discard a sale if it truly did not happen.
+            Admin: fix the stock on the Stock page (if the goods really were there) or allow out-of-stock sales in Settings, then press <b>Retry</b>. Only discard a sale if it truly did not happen.
           </ErrorBox>
         )}
         {synced.length > 0 && (

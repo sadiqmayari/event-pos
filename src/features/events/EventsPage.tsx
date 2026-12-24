@@ -101,7 +101,7 @@ function CloseEventDialog({ event, onClose }: { event: EventRow; onClose: () => 
     queryFn: async () => {
       const { data, error } = await supabase.rpc('close_event_checks', { p_id: event.id })
       if (error) throw error
-      return data as { cash_outstanding: { cashier: string; outstanding: number }[]; print_jobs_pending: number; invoices: number; total: number; stock_units_left?: number }
+      return data as { cash_outstanding: { cashier: string; outstanding: number }[]; print_jobs_pending: number; invoices: number; total: number; stock_units_left?: number; stock_units_oversold?: number }
     },
   })
 
@@ -122,12 +122,13 @@ function CloseEventDialog({ event, onClose }: { event: EventRow; onClose: () => 
   const c = checks.data
   const stockKnown = c?.stock_units_left !== undefined && c?.stock_units_left !== null
   const stockLeft = num(c?.stock_units_left ?? 0)
+  const oversold = num(c?.stock_units_oversold ?? 0)
   if (counting) return <ClosingStockDialog event={event} onClose={() => setCounting(false)} onDone={() => { setCounting(false); void checks.refetch() }} />
   return (
     <Modal open onClose={onClose} title={`Close “${event.name}”`} size="lg"
       footer={<>
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button variant="danger" busy={busy} disabled={confirmText.trim().toUpperCase() !== 'CLOSE' || !c || !stockKnown || stockLeft > 0} onClick={() => void close()}>Close event for good</Button>
+        <Button variant="danger" busy={busy} disabled={confirmText.trim().toUpperCase() !== 'CLOSE' || !c || !stockKnown || stockLeft > 0 || oversold > 0} onClick={() => void close()}>Close event for good</Button>
       </>}>
       <div className="space-y-4">
         <p>After closing, nobody can sell, void, change stock or record cash in this event. Its reports and history stay available. Make sure every till has synced <b>before</b> the closing stock count: an offline sale that arrives after the count is refused, because the stock is already 0.</p>
@@ -142,11 +143,11 @@ function CloseEventDialog({ event, onClose }: { event: EventRow; onClose: () => 
             <li className={`rounded-xl px-4 py-2 ${num(c.print_jobs_pending) ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-800'}`}>
               {num(c.print_jobs_pending) ? `${c.print_jobs_pending} receipt(s) still waiting at the print station` : 'No receipts waiting to print ✓'}
             </li>
-            <li className={`flex flex-wrap items-center gap-2 rounded-xl px-4 py-2 ${!stockKnown || stockLeft ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-800'}`}>
+            <li className={`flex flex-wrap items-center gap-2 rounded-xl px-4 py-2 ${!stockKnown || stockLeft || oversold ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-800'}`}>
               {!stockKnown
                 ? <span>Closing stock count needs a database update (migration 017) before this event can close.</span>
-                : stockLeft
-                ? <><span className="mr-auto">Closing stock count: <b>{stockLeft}</b> units still in stock. Count trials, damaged, gifts and missing; the rest is returned.</span>
+                : stockLeft || oversold
+                ? <><span className="mr-auto">Closing stock count: <b>{stockLeft}</b> units still in stock{oversold > 0 && <>, <b>{oversold}</b> sold without stock</>}. Count trials, damaged, gifts and missing; the rest is returned.</span>
                     <Button size="sm" onClick={() => setCounting(true)}>Do closing stock count</Button></>
                 : <><span className="mr-auto">Stock closed ✓ all stock is 0</span>
                     <Button size="sm" variant="secondary" onClick={() => { onClose(); navigate('/reports') }}>View report</Button></>}

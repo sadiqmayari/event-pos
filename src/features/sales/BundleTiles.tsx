@@ -3,15 +3,15 @@ import { cx } from '../../components/ui'
 import { formatRs } from '../../lib/money'
 import type { Bundle } from '../../lib/types'
 
-export interface BundleTile { bundle: Bundle; list: number; available: number; inCart: number; contents: string }
+export interface BundleTile { bundle: Bundle; list: number; available: number; canSell: boolean; inCart: number; contents: string }
 
 /** One tap adds the whole bundle at its bundle price. */
 export function BundleTiles({ tiles, onAdd }: { tiles: BundleTile[]; onAdd: (b: Bundle) => void }) {
   if (!tiles.length) return null
   return (
     <div className="grid grid-cols-1 gap-2.5 p-3 pb-0 min-[420px]:grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-3 sm:p-4 sm:pb-0">
-      {tiles.map(({ bundle: b, list, available, inCart, contents }) => {
-        const disabled = available <= 0
+      {tiles.map(({ bundle: b, list, available, canSell, inCart, contents }) => {
+        const disabled = !canSell
         return (
           <button key={b.id} type="button" onClick={() => onAdd(b)} disabled={disabled}
             className={cx('relative flex min-h-34 flex-col gap-2 rounded-2xl border-2 bg-amber-50/70 p-3 text-left shadow-card transition-[transform,border-color] duration-100 active:scale-[0.97]',
@@ -31,8 +31,8 @@ export function BundleTiles({ tiles, onAdd }: { tiles: BundleTile[]; onAdd: (b: 
                 <span className="text-[17px] font-extrabold tracking-tight tabular-nums">{formatRs(b.price)}</span>
                 {list > b.price && <span className="text-xs font-semibold text-emerald-700">save {formatRs(list - b.price)}</span>}
               </span>
-              <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', disabled ? 'bg-rose-50 text-rose-700' : 'bg-white/80 text-slate-600')}>
-                {disabled ? 'Sold out' : `${available} left`}
+              <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', available <= 0 ? 'bg-rose-50 text-rose-700' : 'bg-white/80 text-slate-600')}>
+                {disabled ? 'Sold out' : available <= 0 ? 'No stock' : `${available} left`}
               </span>
             </span>
           </button>

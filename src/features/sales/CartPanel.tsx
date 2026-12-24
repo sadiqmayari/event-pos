@@ -7,10 +7,12 @@ import { useCart } from './cartStore'
 import { useCanDiscount } from '../discounts/useDiscountReasons'
 import { ProductMark } from './ProductGrid'
 
-export function CartPanel({ totals, maxQty, onEditLine, onBillDiscount, onCharge, onClose, categoryOf }: {
+export function CartPanel({ totals, maxQty, inStock, onEditLine, onBillDiscount, onCharge, onClose, categoryOf }: {
   totals: Totals
-  /** most each line may have (stock, minus what the rest of the cart uses) */
+  /** most each line may have (its stock, or no limit when selling without stock is allowed) */
   maxQty: Map<string, number>
+  /** units in stock for each line, minus what the rest of the cart uses */
+  inStock: Map<string, number>
   onEditLine: (productId: string) => void
   onBillDiscount: () => void
   onCharge: () => void
@@ -56,6 +58,7 @@ export function CartPanel({ totals, maxQty, onEditLine, onBillDiscount, onCharge
             {totals.lines.map((l) => {
               const stock = maxQty.get(l.product_id) ?? 0
               const short = stock < l.qty
+              const real = inStock.get(l.product_id) ?? 0
               return (
                 <li key={l.product_id} className={cx('flex items-center gap-3 rounded-2xl border p-2.5', short ? 'border-rose-300 bg-rose-50' : 'border-line')}>
                   <button type="button" onClick={() => onEditLine(l.product_id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
@@ -76,6 +79,7 @@ export function CartPanel({ totals, maxQty, onEditLine, onBillDiscount, onCharge
                         {l.discount?.value ? <Badge tone="teal">{describeDiscount(l.discount)}</Badge> : null}
                       </span>
                       {short && <span className="block text-xs font-semibold text-rose-700">{stock <= 0 ? 'Not available any more' : `Only ${stock} available`}</span>}
+                      {!short && real < l.qty && <span className="block text-xs font-semibold text-amber-700">{real <= 0 ? 'Not in stock' : `Only ${real} in stock`}</span>}
                       <span className="mt-0.5 flex items-baseline gap-2">
                         <span className="text-base font-extrabold tabular-nums">{formatRs(l.lineTotal)}</span>
                         {l.discountAmount > 0 && <span className="text-xs text-slate-400 line-through tabular-nums">{formatRs(l.gross)}</span>}

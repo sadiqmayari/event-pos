@@ -28,18 +28,20 @@ export function ProductMark({ name, category, className }: { name: string; categ
   return <span className={cx('grid size-10 shrink-0 place-items-center rounded-xl text-[13px] font-extrabold', bg, fg, className)} aria-hidden>{initialsOf(name)}</span>
 }
 
-export function StockPill({ left, level }: { left: number; level: 'out' | 'low' | 'ok' }) {
+export function StockPill({ left, level, oversell }: { left: number; level: 'out' | 'low' | 'ok'; oversell: boolean }) {
   return (
     <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap',
       level === 'out' ? 'bg-rose-50 text-rose-700' : level === 'low' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600')}>
-      {level === 'out' ? 'Sold out' : `${left} left`}
+      {level === 'out' ? (left < 0 ? `−${-left} stock` : oversell ? 'No stock' : 'Sold out') : `${left} left`}
     </span>
   )
 }
 
-export function ProductGrid({ products, inCart, onAdd }: {
+export function ProductGrid({ products, inCart, oversell, onAdd }: {
   products: Product[]
   inCart: Map<string, number>
+  /** tiles stay tappable with no stock left */
+  oversell: boolean
   onAdd: (p: Product) => void
 }) {
   if (!products.length) {
@@ -51,7 +53,7 @@ export function ProductGrid({ products, inCart, onAdd }: {
         const qty = inCart.get(p.id) ?? 0
         const level = stockLevel(p)
         const left = p.stock_qty - qty
-        const disabled = left <= 0
+        const disabled = !oversell && left <= 0
         return (
           <button key={p.id} type="button" onClick={() => onAdd(p)} disabled={disabled}
             className={cx(
@@ -66,7 +68,7 @@ export function ProductGrid({ products, inCart, onAdd }: {
             <span className="line-clamp-2 text-[15px] leading-snug font-semibold text-ink">{p.name}</span>
             <span className="mt-auto flex items-center justify-between gap-1">
               <span className="text-[17px] font-extrabold tracking-tight tabular-nums">{formatRs(p.price)}</span>
-              <StockPill left={p.stock_qty} level={level} />
+              <StockPill left={p.stock_qty} level={level} oversell={oversell} />
             </span>
           </button>
         )
@@ -76,9 +78,11 @@ export function ProductGrid({ products, inCart, onAdd }: {
 }
 
 /** One-tap row of the event's best sellers, pinned above the grid. */
-export function QuickPicks({ products, inCart, onAdd }: {
+export function QuickPicks({ products, inCart, oversell, onAdd }: {
   products: Product[]
   inCart: Map<string, number>
+  /** tiles stay tappable with no stock left */
+  oversell: boolean
   onAdd: (p: Product) => void
 }) {
   if (!products.length) return null
@@ -88,7 +92,7 @@ export function QuickPicks({ products, inCart, onAdd }: {
       <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 pb-1 sm:-mx-4 sm:px-4">
         {products.map((p) => {
           const qty = inCart.get(p.id) ?? 0
-          const disabled = p.stock_qty - qty <= 0
+          const disabled = !oversell && p.stock_qty - qty <= 0
           return (
             <button key={p.id} type="button" onClick={() => onAdd(p)} disabled={disabled}
               className={cx('flex h-16 w-44 shrink-0 items-center gap-2.5 rounded-2xl border-2 bg-white px-2.5 text-left shadow-card transition-transform duration-100 active:scale-[0.96]',

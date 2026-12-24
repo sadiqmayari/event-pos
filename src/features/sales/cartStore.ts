@@ -13,7 +13,8 @@ interface CartState {
    */
   pendingSaleId: string | null
 
-  add: (p: Product) => 'added' | 'max' | 'out'
+  /** limit = the most of this product the cart may hold */
+  add: (p: Product, limit: number) => 'added' | 'max' | 'out'
   /** available = how many more of this bundle stock allows right now */
   addBundle: (b: Bundle, bundle: CartBundle, available: number) => 'added' | 'max' | 'out'
   setQty: (productId: string, qty: number) => void
@@ -32,10 +33,10 @@ export const useCart = create<CartState>()(
       billDiscount: null,
       pendingSaleId: null,
 
-      add: (p) => {
-        if (p.stock_qty <= 0) return 'out'
+      add: (p, limit) => {
+        if (limit <= 0) return 'out'
         const existing = get().lines.find((l) => l.product_id === p.id)
-        if (existing && existing.qty >= p.stock_qty) return 'max'
+        if (existing && existing.qty >= limit) return 'max'
         set((s) => ({
           pendingSaleId: null,
           lines: existing
