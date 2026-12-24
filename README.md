@@ -42,6 +42,7 @@ A point-of-sale PWA for a 4-day sales event. React + Vite + TypeScript + Tailwin
    22. `supabase/migrations/022_change_payment.sql`
    23. `supabase/migrations/023_returns.sql`
    24. `supabase/migrations/024_cash_by_invoice.sql`
+   25. `supabase/migrations/025_cash_handovers.sql`
    9. *(optional, sample data)* `supabase/seed.sql` adds 40 sample products.
    10. *(optional, after creating a staff user)* `supabase/fake_sales.sql` creates 50 fake sales over the last 4 days through the real sale logic. Run `supabase/reset_test_data.sql` **before the event** to delete all test sales, put the sold stock back, and restart invoice numbers at 1.
 4. **Create your own login (first admin only):** open **Authentication → Users → Add user → Create new user**, enter an email and password, and tick *Auto confirm user*. Each new user gets a `profiles` row automatically, with the role **cashier**. Everyone after you is added from the app (step 6).
@@ -170,6 +171,9 @@ Phones and tablets without a printer can send their receipts to a laptop that ha
 **Reports (admin):** set the **event first day** and **number of days** in Settings first.
 - A table with one row per event day: invoices, items, gross, discounts, net sales, cash, card, QR and voids, plus a total row. Tap a day for its details and **top products** (or choose *Whole event*).
 - **End-of-day cash count:** *expected in drawer* = opening cash + cash **received from cashiers** that day (invoices marked received on *Collect cash*) − cash refunds − floats out. Cash still with cashiers is shown underneath but not counted; it counts on the day it is received. Enter the counted cash to see the difference (over/short) and save it. Saved counts are listed below the form.
+  - After saving, the day shows **Counted ✓** with the time and how much was over or short, and says so if cash moved after the count. **Count again** replaces that day's count.
+  - **Hand over cash…** records cash taken out of the drawer and who took it. It never counts as a shortage: difference = counted + handed over − expected. A wrong entry can be cancelled with a reason.
+  - **Left in the drawer** becomes the next day's opening cash. *Opening cash on day 1* (Events page) is only for the first day.
 - **Sales by item:** every product with quantity sold, revenue, share of revenue and stock left, for any single day or the whole event. Search, sort by any column, tick *Include items not sold* to list products with no sales, and **Export CSV**.
 - **Cash by cashier:** one row per cashier for the chosen day. *Collected* = that day's cash invoices marked received on *Collect cash*. *Still to collect* = cash not marked yet + float not given back.
   - **Give float / Float back:** records change money handed to a cashier and given back. Until it is back, it's part of what they owe and is taken off *expected in drawer*.

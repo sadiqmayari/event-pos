@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router'
 import { supabase } from '../../lib/supabase'
 import { Button, cx, ErrorBox, Field, Input, Select, Spinner } from '../../components/ui'
 import { useToast } from '../../components/Toast'
@@ -8,6 +7,7 @@ import { errorMessage } from '../../lib/errors'
 import { formatRs } from '../../lib/money'
 import { eventDayKeys, formatDateTime, formatDayKey, localDateKey, userTimeZone } from '../../lib/time'
 import { downloadFullBackup, exportSaleItems, exportSales, exportStockMovements } from './exports'
+import { DrawerCash } from './DrawerCash'
 import { CashierCashup } from './CashierCashup'
 import { ItemSalesReport } from './ItemSalesReport'
 import { ClosingStockReport } from './ClosingStockReport'
@@ -173,7 +173,9 @@ export function ReportsPage() {
           )}
         </section>
 
-        <CashReconciliation byInvoice={event?.cash_by_invoice === true} key={eventId ?? 'none'} days={days} defaultDay={days.includes(today) ? today : to} eventId={eventId} readOnly={!isCurrent} />
+        {event?.cash_by_invoice
+          ? <DrawerCash key={eventId ?? 'none'} days={days} defaultDay={days.includes(today) ? today : to} eventId={eventId} readOnly={!isCurrent} />
+          : <CashReconciliation key={eventId ?? 'none'} days={days} defaultDay={days.includes(today) ? today : to} eventId={eventId} readOnly={!isCurrent} />}
       </div>
 
       <ItemSalesReport key={`i-${eventId}`} days={days} eventId={eventId} />
@@ -200,7 +202,8 @@ function Stat({ label, value, big }: { label: string; value: string; big?: boole
   )
 }
 
-function CashReconciliation({ days, defaultDay, eventId, readOnly, byInvoice }: { byInvoice: boolean; days: string[]; defaultDay: string; eventId: string | null; readOnly: boolean }) {
+/** The older cash count: every cash sale of the day, fixed opening cash. Only for events closed before migration 024. */
+function CashReconciliation({ days, defaultDay, eventId, readOnly }: { days: string[]; defaultDay: string; eventId: string | null; readOnly: boolean }) {
   const toast = useToast()
   const qc = useQueryClient()
   const [day, setDay] = useState(defaultDay)
@@ -214,9 +217,8 @@ function CashReconciliation({ days, defaultDay, eventId, readOnly, byInvoice }: 
     queryFn: async () => {
       const { data, error } = await supabase.rpc('expected_cash', { p_day: day, p_tz: userTimeZone, p_event: eventId })
       if (error) throw error
-      return num(data as Record<string, unknown>) as { opening_float: number; cash_sales: number; cash_invoices: number; cash_refunds?: number; floats_out?: number; waiting?: number; waiting_invoices?: number; expected: number }
+      return num(data as Record<string, unknown>) as { opening_float: number; cash_sales: number; cash_invoices: number; cash_refunds?: number; expected: number }
     },
-    refetchInterval: 30_000, // cash is marked received on other devices
   })
   const counts = useQuery({
     queryKey: ['sales', 'report', 'counts', eventId],
@@ -253,17 +255,10 @@ function CashReconciliation({ days, defaultDay, eventId, readOnly, byInvoice }: 
       {expected.error ? <ErrorBox>{errorMessage(expected.error)}</ErrorBox> : expected.data && (
         <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 rounded-xl bg-slate-50 p-3">
           <dt className="text-slate-600">Opening cash</dt><dd className="text-right tabular-nums">{formatRs(expected.data.opening_float)}</dd>
-          <dt className="text-slate-600">+ {byInvoice ? 'Cash received from cashiers' : 'Cash sales'} ({expected.data.cash_invoices} invoice{expected.data.cash_invoices === 1 ? '' : 's'})</dt><dd className="text-right tabular-nums">{formatRs(expected.data.cash_sales)}</dd>
+          <dt className="text-slate-600">+ Cash sales ({expected.data.cash_invoices} invoice{expected.data.cash_invoices === 1 ? '' : 's'})</dt><dd className="text-right tabular-nums">{formatRs(expected.data.cash_sales)}</dd>
           {(expected.data.cash_refunds ?? 0) > 0 && <><dt className="text-slate-600">− Cash refunds</dt><dd className="text-right tabular-nums">{formatRs(expected.data.cash_refunds!)}</dd></>}
-          {(expected.data.floats_out ?? 0) !== 0 && <><dt className="text-slate-600">{expected.data.floats_out! > 0 ? '− Float with cashiers' : '+ Float given back'}</dt><dd className="text-right tabular-nums">{formatRs(Math.abs(expected.data.floats_out!))}</dd></>}
           <dt className="font-bold">Expected in drawer</dt><dd className="text-right text-xl font-bold tabular-nums">{formatRs(expected.data.expected)}</dd>
         </dl>
-      )}
-      {(expected.data?.waiting ?? 0) > 0 && (
-        <Link to="/collect" className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-          <span>Still with cashiers, <b>not counted</b> above ({expected.data!.waiting_invoices} invoice{expected.data!.waiting_invoices === 1 ? '' : 's'})</span>
-          <b className="whitespace-nowrap tabular-nums">{formatRs(expected.data!.waiting!)} ›</b>
-        </Link>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Counted cash (Rs)"><Input inputMode="numeric" value={counted} onChange={(e) => setCounted(e.target.value.replace(/\D/g, ''))} /></Field>

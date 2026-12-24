@@ -25,6 +25,7 @@ begin
   delete from public.stock_movements where type in ('sale', 'void', 'return') and event_id = v_event;
   delete from public.sales where event_id = v_event;               -- sale_items, returns and print_jobs cascade
   delete from public.cash_counts where event_id = v_event;
+  delete from public.cash_handovers where event_id = v_event;
   delete from public.cashier_cash_entries where event_id = v_event;
   update public.events set last_invoice_no = 0, last_return_no = 0 where id = v_event;
 

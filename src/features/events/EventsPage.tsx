@@ -76,7 +76,7 @@ function CurrentEvent({ event }: { event: EventRow }) {
         <Field label="Event name (top of receipts)"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="First day"><Input type="date" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
         <Field label="Number of days"><Input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, ''))} /></Field>
-        <Field label="Opening cash per day (Rs)"><Input inputMode="numeric" value={float} onChange={(e) => setFloat(e.target.value.replace(/\D/g, ''))} /></Field>
+        <Field label="Opening cash on day 1 (Rs)"><Input inputMode="numeric" value={float} onChange={(e) => setFloat(e.target.value.replace(/\D/g, ''))} /></Field>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button busy={busy} onClick={() => void save()}>Save event</Button>
@@ -200,7 +200,7 @@ function StartEvent({ pastEvents }: { pastEvents: EventRow[] }) {
         <Field label="Event name"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Spring Fair 2027" /></Field>
         <Field label="First day"><Input type="date" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
         <Field label="Number of days"><Input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, ''))} /></Field>
-        <Field label="Opening cash per day (Rs)"><Input inputMode="numeric" value={float} onChange={(e) => setFloat(e.target.value.replace(/\D/g, ''))} /></Field>
+        <Field label="Opening cash on day 1 (Rs)"><Input inputMode="numeric" value={float} onChange={(e) => setFloat(e.target.value.replace(/\D/g, ''))} /></Field>
       </div>
       <Field label="Products" hint="Copying brings names, SKUs, categories and prices only. Stock starts at 0 — add it on the Stock page or by CSV import. Nothing else is copied.">
         <Select value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)}>
