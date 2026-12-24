@@ -38,6 +38,8 @@ A point-of-sale PWA for a 4-day sales event. React + Vite + TypeScript + Tailwin
    18. `supabase/migrations/018_top_sellers.sql`
    19. `supabase/migrations/019_sell_without_stock.sql`
    20. `supabase/migrations/020_qr_payment.sql`
+   21. `supabase/migrations/021_qr_plus_cash.sql`
+   22. `supabase/migrations/022_change_payment.sql`
    9. *(optional, sample data)* `supabase/seed.sql` adds 40 sample products.
    10. *(optional, after creating a staff user)* `supabase/fake_sales.sql` creates 50 fake sales over the last 4 days through the real sale logic. Run `supabase/reset_test_data.sql` **before the event** to delete all test sales, put the sold stock back, and restart invoice numbers at 1.
 4. **Create your own login (first admin only):** open **Authentication → Users → Add user → Create new user**, enter an email and password, and tick *Auto confirm user*. Each new user gets a `profiles` row automatically, with the role **cashier**. Everyone after you is added from the app (step 6).
@@ -151,6 +153,8 @@ Phones and tablets without a printer can send their receipts to a laptop that ha
 ## 7. History, voids & reports (Stage 4)
 
 **Sales history (all staff):** filter by day (event days are listed, or pick any date), invoice number, cashier, payment method, or completed/voided. The list updates live as other tills sell. Tap a sale to see its receipt and **Reprint** it.
+
+**Change payment (admin):** if a sale was saved with the wrong payment type in a rush (Cash instead of QR), open it in History and choose **Change payment…**, or tap ✎ on it in *Collect cash* and choose **Not cash? Change payment…**. The total, items and stock stay the same, the cash to hand in is corrected, and the audit log records who changed it. Only for the open event.
 
 **Void / refund (admin):** in a sale's detail, choose **Void / refund…** and give a reason. In one transaction, all items go back into stock, the invoice is marked VOID (it stays in history and still prints with a VOID banner), the stock ledger records the return, and the audit log records who voided it and why. The screen tells you how much to refund in cash and/or on the card machine.
 

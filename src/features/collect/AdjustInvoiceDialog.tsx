@@ -10,6 +10,7 @@ import { useDiscountReasons } from '../discounts/useDiscountReasons'
 import { useAuth } from '../../auth/AuthProvider'
 import { CUSTOM_PCT, CUSTOM_RS, discountToDraft, draftToDiscount, isCustom, ReasonDiscountEditor, type ReasonDraft } from '../sales/ReasonDiscountEditor'
 import { printReceipt } from '../receipts/printer'
+import { ChangePaymentForm } from '../history/ChangePaymentForm'
 import { fetchHandoverSale, markCashReceived } from './useHandover'
 
 const EMPTY: ReasonDraft = { reasonId: '', value: '', note: '' }
@@ -47,11 +48,12 @@ export function AdjustInvoiceDialog({ saleId, onClose, onDone }: { saleId: strin
   const [lines, setLines] = useState<Record<number, ReasonDraft>>({})
   const [bill, setBill] = useState<ReasonDraft>(EMPTY)
   const [editing, setEditing] = useState<number | 'bill' | null>(null)
+  const [paying, setPaying] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    setSale(null); setLoadErr(null); setError(null); setEditing(null)
+    setSale(null); setLoadErr(null); setError(null); setEditing(null); setPaying(false)
     if (!saleId) return
     fetchHandoverSale(saleId).then((s) => {
       setSale(s)
@@ -122,7 +124,8 @@ export function AdjustInvoiceDialog({ saleId, onClose, onDone }: { saleId: strin
   return (
     <Modal open={Boolean(saleId)} onClose={onClose} size="lg"
       title={sale ? `Invoice #${sale.invoice_no} · ${sale.cashier_name}` : 'Invoice'}
-      footer={sale && calc ? <>
+      footer={sale && calc && !paying ? <>
+        {isAdmin && <Button variant="ghost" className="mr-auto" disabled={busy || changed} onClick={() => setPaying(true)}>Not cash? Change payment…</Button>}
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
         <Button variant="secondary" busy={busy} disabled={!changed} onClick={() => void save('print')}>Save &amp; reprint</Button>
         <Button variant="secondary" busy={busy} disabled={!changed} onClick={() => void save('none')}>Save</Button>
@@ -133,7 +136,8 @@ export function AdjustInvoiceDialog({ saleId, onClose, onDone }: { saleId: strin
     >
       {loadErr && <ErrorBox>{loadErr}</ErrorBox>}
       {!sale && !loadErr && <div className="grid place-items-center p-10 text-teal-700"><Spinner className="size-10" /></div>}
-      {sale && calc && (
+      {sale && paying && <ChangePaymentForm sale={sale} onCancel={() => setPaying(false)} onDone={() => { onDone(); onClose() }} />}
+      {sale && calc && !paying && (
         <div className="space-y-3">
           {error && <ErrorBox>{error}</ErrorBox>}
           <p className="text-sm text-slate-600">

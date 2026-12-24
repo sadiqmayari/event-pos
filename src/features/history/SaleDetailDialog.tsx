@@ -13,6 +13,8 @@ import { ReceiptView } from '../receipts/ReceiptView'
 import { usePrinterConfig } from '../receipts/printer'
 import { runPrint, type PrintStatus } from '../sales/PaymentDialog'
 import { useSettings } from '../settings/useSettings'
+import { useCurrentEvent } from '../events/useEvents'
+import { ChangePaymentForm } from './ChangePaymentForm'
 import { useSale } from './useSales'
 
 export function SaleDetailDialog({ saleId, onClose }: { saleId: string | null; onClose: () => void }) {
@@ -23,12 +25,14 @@ export function SaleDetailDialog({ saleId, onClose }: { saleId: string | null; o
   const qc = useQueryClient()
   const toast = useToast()
   const [print, setPrint] = useState<PrintStatus>({ state: 'idle' })
+  const { event } = useCurrentEvent()
   const [voiding, setVoiding] = useState(false)
+  const [paying, setPaying] = useState(false)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [voidError, setVoidError] = useState<string | null>(null)
 
-  function close() { setVoiding(false); setReason(''); setVoidError(null); setPrint({ state: 'idle' }); onClose() }
+  function close() { setVoiding(false); setPaying(false); setReason(''); setVoidError(null); setPrint({ state: 'idle' }); onClose() }
 
   async function doVoid() {
     if (!sale) return
@@ -45,9 +49,12 @@ export function SaleDetailDialog({ saleId, onClose }: { saleId: string | null; o
   if (!saleId) return null
   return (
     <Modal open onClose={close} size="lg" title={sale ? `Invoice #${sale.invoice_no}` : 'Sale'}
-      footer={sale && !voiding ? <>
+      footer={sale && !voiding && !paying ? <>
         {isAdmin && sale.status === 'completed' && (
           <Button variant="ghost" className="mr-auto text-rose-600" onClick={() => setVoiding(true)}>Void / refund…</Button>
+        )}
+        {isAdmin && sale.status === 'completed' && sale.event_id === event?.id && (
+          <Button variant="secondary" onClick={() => { setPrint({ state: 'idle' }); setPaying(true) }}>Change payment…</Button>
         )}
         <Button variant="secondary" onClick={close}>Close</Button>
         <Button busy={print.state === 'printing'} onClick={() => void runPrint(sale, true, setPrint)}>Reprint receipt</Button>
@@ -75,6 +82,7 @@ export function SaleDetailDialog({ saleId, onClose }: { saleId: string | null; o
                 Reason: {sale.void_reason}
               </div>
             )}
+            {paying && <ChangePaymentForm sale={sale} onCancel={() => setPaying(false)} onDone={() => setPaying(false)} />}
             {voiding && (
               <div className="space-y-3 rounded-xl border-2 border-rose-200 p-4">
                 <p className="font-semibold text-rose-800">
