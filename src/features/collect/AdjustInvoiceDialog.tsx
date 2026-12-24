@@ -81,7 +81,8 @@ export function AdjustInvoiceDialog({ saleId, onClose, onDone }: { saleId: strin
     const total = sub - billDisc
     const paid = sale.card_amount + (sale.qr_amount ?? 0) // already paid by card or QR
     const cash = total - paid
-    if (cash <= 0 && !invalid) invalid = `The new total is not more than the ${sale.payment_method === 'qr_cash' ? 'QR' : 'card'} payment (${formatRs(paid)}). Void the sale and sell again instead.`
+    // a cash-only invoice may become free; a card or QR part can't be given back here
+    if ((cash < 0 || (cash === 0 && paid > 0)) && !invalid) invalid = `The new total is not more than the ${sale.payment_method === 'qr_cash' ? 'QR' : 'card'} payment (${formatRs(paid)}). Void the sale and sell again instead.`
     return { rows, sub, billDisc, billD: b.discount, total, cash, invalid }
   }, [sale, lines, bill, reasons])
 
@@ -129,9 +130,9 @@ export function AdjustInvoiceDialog({ saleId, onClose, onDone }: { saleId: strin
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
         <Button variant="secondary" busy={busy} disabled={!changed} onClick={() => void save('print')}>Save &amp; reprint</Button>
         <Button variant="secondary" busy={busy} disabled={!changed} onClick={() => void save('none')}>Save</Button>
-        <Button variant="success" busy={busy} disabled={Boolean(calc.invalid)} onClick={() => void save('receive')}>
+        {calc.cash > 0 && <Button variant="success" busy={busy} disabled={Boolean(calc.invalid)} onClick={() => void save('receive')}>
           {changed ? 'Save & mark cash received' : 'Mark cash received'}
-        </Button>
+        </Button>}
       </> : undefined}
     >
       {loadErr && <ErrorBox>{loadErr}</ErrorBox>}
@@ -194,6 +195,7 @@ export function AdjustInvoiceDialog({ saleId, onClose, onDone }: { saleId: strin
             <span className="text-2xl font-extrabold text-teal-800 tabular-nums">{formatRs(Math.max(calc.cash, 0))}</span>
             {changed && sale.total !== calc.total && <span className="ml-auto text-sm text-teal-900">Invoice total {formatRs(sale.total)} → {formatRs(calc.total)}</span>}
           </div>
+          {calc.cash === 0 && !calc.invalid && <p className="text-sm text-slate-600">This invoice becomes free. After saving it leaves the waiting list, and there is no cash to hand in.</p>}
           {sale.adjusted_at && <p className="text-xs text-slate-500">Already changed at the desk by {sale.adjusted_by_name ?? 'someone'} (original total {formatRs(sale.original_total ?? sale.total)}).</p>}
         </div>
       )}
