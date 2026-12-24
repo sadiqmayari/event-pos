@@ -107,7 +107,7 @@ function ReturnForm({ sale, previous, onClose, onOpenReturn, onDone }: {
     <Modal open onClose={busy ? () => {} : onClose} size="lg" title={`Return from invoice #${sale.invoice_no}`}
       footer={blocked ? <Button variant="secondary" onClick={onClose}>Close</Button> : <>
         <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
-        <Button variant="danger" className="flex-1 sm:flex-none" busy={busy} disabled={!count || !method || !reason.trim()} onClick={() => void save()}>Create return · refund {formatRs(refund)}</Button>
+        <Button variant="danger" className="flex-1 sm:flex-none" busy={busy} disabled={!count || !method || !reason.trim()} onClick={() => void save()}><span className="max-sm:hidden">Create return · </span>Refund {formatRs(refund)}</Button>
       </>}>
       <div className="space-y-4">
         <p className="text-sm text-slate-600">{formatDateTime(sale.created_at)} · {sale.cashier_name} · {formatRs(sale.total)} paid by {PAYMENT_LABEL[sale.payment_method]}</p>
@@ -136,7 +136,7 @@ function ReturnForm({ sale, previous, onClose, onOpenReturn, onDone }: {
           </ul>
           <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3 ring-1 ring-line">
             <span className="text-sm text-slate-600">Refund<span className="block text-xs">after the discounts on this invoice</span></span>
-            <span className="text-3xl font-extrabold tabular-nums">{formatRs(refund)}</span>
+            <span className="text-3xl font-extrabold whitespace-nowrap tabular-nums">{formatRs(refund)}</span>
           </div>
           <div>
             <div className="mb-1.5 text-sm font-semibold text-slate-700">How do you give the money back? *</div>

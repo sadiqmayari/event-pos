@@ -64,7 +64,7 @@ export function SaleDetailDialog({ saleId, onClose, onCreateReturn, onOpenReturn
         {isAdmin && onCreateReturn && sale.status === 'completed' && sale.event_id === event?.id && (
           <Button variant="secondary" onClick={() => { const id = sale.id; close(); onCreateReturn(id) }}>Create return…</Button>
         )}
-        <Button variant="secondary" onClick={close}>Close</Button>
+        <Button variant="secondary" className="max-sm:hidden" onClick={close}>Close</Button>
         <Button busy={print.state === 'printing'} onClick={() => void runPrint(sale, true, setPrint)}>Reprint receipt</Button>
       </> : undefined}>
       {isLoading ? <Spinner /> : error ? <ErrorBox>{errorMessage(error)}</ErrorBox> : sale && (
