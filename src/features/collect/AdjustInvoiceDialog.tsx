@@ -77,8 +77,9 @@ export function AdjustInvoiceDialog({ saleId, onClose, onDone }: { saleId: strin
     if (b.error && !invalid) invalid = `Bill discount: ${b.error}`
     const billDisc = b.discount ? discountAmount(sub, b.discount) : 0
     const total = sub - billDisc
-    const cash = total - sale.card_amount
-    if (cash <= 0 && !invalid) invalid = `The new total is not more than the card payment (${formatRs(sale.card_amount)}). Void the sale and sell again instead.`
+    const paid = sale.card_amount + (sale.qr_amount ?? 0) // already paid by card or QR
+    const cash = total - paid
+    if (cash <= 0 && !invalid) invalid = `The new total is not more than the ${sale.payment_method === 'qr_cash' ? 'QR' : 'card'} payment (${formatRs(paid)}). Void the sale and sell again instead.`
     return { rows, sub, billDisc, billD: b.discount, total, cash, invalid }
   }, [sale, lines, bill, reasons])
 
@@ -136,7 +137,7 @@ export function AdjustInvoiceDialog({ saleId, onClose, onDone }: { saleId: strin
         <div className="space-y-3">
           {error && <ErrorBox>{error}</ErrorBox>}
           <p className="text-sm text-slate-600">
-            {sale.payment_method === 'split' ? `Split: card ${formatRs(sale.card_amount)} stays as charged; only the cash part changes.` : 'Cash sale.'}
+            {sale.payment_method === 'split' ? `Split: card ${formatRs(sale.card_amount)} stays as charged; only the cash part changes.` : sale.payment_method === 'qr_cash' ? `QR ${formatRs(sale.qr_amount ?? 0)} stays as paid; only the cash part changes.` : 'Cash sale.'}
             {' '}Items, quantities and prices can't change here (void the sale for that).
           </p>
           <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200">

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Badge, Button, cx, EmptyState, ErrorBox, Input, Modal, Spinner } from '../../components/ui'
 import { useToast } from '../../components/Toast'
 import { formatRs } from '../../lib/money'
+import { isPartCash } from '../../lib/types'
 import { errorMessage } from '../../lib/errors'
 import { formatDateTime } from '../../lib/time'
 import { useCanCollect } from '../discounts/useDiscountReasons'
@@ -158,7 +159,7 @@ export function CollectPage() {
                                 {on && <span aria-hidden>✓</span>}
                               </div>
                               <div className={cx('text-xs', on ? 'text-teal-50' : 'opacity-80')}>
-                                {p.payment_method === 'split' ? `cash part of ${formatRs(p.total)} · ` : ''}
+                                {isPartCash(p.payment_method) ? `cash part of ${formatRs(p.total)} · ` : ''}
                                 {p.bundle ? `${p.bundle} · ` : ''}
                                 {ago(p.created_at, now)} ago
                                 {p.adjusted && ' · edited'}

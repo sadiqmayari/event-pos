@@ -11,6 +11,7 @@ export interface PaymentInput {
   method: PaymentMethod
   cashReceived: number | null
   cardAmount: number | null
+  qrAmount: number | null
   cardRef: string
 }
 
@@ -52,6 +53,7 @@ export function buildPayload(saleId: string, lines: CartLine[], billDiscount: Di
     payment_method: pay.method,
     cash_received: isCashless(pay.method) ? null : pay.cashReceived,
     card_amount: pay.method === 'split' ? pay.cardAmount : null,
+    qr_amount: pay.method === 'qr_cash' ? pay.qrAmount : null,
     card_ref: pay.method === 'cash' ? null : pay.cardRef.trim() || null,
   }
 }
@@ -82,9 +84,10 @@ export async function submitSale(payload: ReturnType<typeof buildPayload>, timeo
 /** The sale as the server would record it — used for the receipt of an offline (queued) sale. */
 export function buildLocalSale(payload: ReturnType<typeof buildPayload>, totals: Totals, cashier: { id: string; name: string }, billReasonName?: string): Sale {
   const now = payload.client_created_at
-  const cash = payload.payment_method === 'cash' ? totals.total : payload.payment_method === 'split' ? totals.total - (payload.card_amount ?? 0) : 0
-  const qr = payload.payment_method === 'qr' ? totals.total : 0
-  const card = totals.total - cash - qr
+  const method = payload.payment_method
+  const card = method === 'card' ? totals.total : method === 'split' ? payload.card_amount ?? 0 : 0
+  const qr = method === 'qr' ? totals.total : method === 'qr_cash' ? payload.qr_amount ?? 0 : 0
+  const cash = totals.total - card - qr
   const received = isCashless(payload.payment_method) ? null : payload.cash_received ?? cash
   const items: SaleItem[] = []
   for (const l of totals.lines) {

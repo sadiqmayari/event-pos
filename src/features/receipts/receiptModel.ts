@@ -1,6 +1,6 @@
 import { formatRs } from '../../lib/money'
 import { formatDateTime } from '../../lib/time'
-import { isCashless, type Sale, type Settings } from '../../lib/types'
+import { isCashless, isPartCash, type Sale, type Settings } from '../../lib/types'
 import { getCachedEvent } from '../events/useEvents'
 
 export interface ReceiptRow { label: string; value: string; bold?: boolean; big?: boolean }
@@ -90,13 +90,13 @@ export function buildReceipt(sale: Sale, settings: Settings, opts: { reprint?: b
 
   const payments: ReceiptRow[] = []
   if (!isCashless(sale.payment_method)) {
-    payments.push({ label: sale.payment_method === 'split' ? 'Cash part' : 'Cash', value: formatRs(sale.cash_amount) })
+    payments.push({ label: isPartCash(sale.payment_method) ? 'Cash part' : 'Cash', value: formatRs(sale.cash_amount) })
   }
   if (sale.card_amount > 0) {
     payments.push({ label: `Card${sale.card_ref ? ` (${sale.card_ref})` : ''}`, value: formatRs(sale.card_amount) })
   }
-  if (sale.payment_method === 'qr') {
-    payments.push({ label: `QR${sale.card_ref ? ` (${sale.card_ref})` : ''}`, value: formatRs(sale.total) })
+  if ((sale.qr_amount ?? 0) > 0) {
+    payments.push({ label: `QR${sale.card_ref ? ` (${sale.card_ref})` : ''}`, value: formatRs(sale.qr_amount ?? 0) })
   }
   if (!isCashless(sale.payment_method) && sale.cash_received != null) {
     payments.push({ label: 'Cash received', value: formatRs(sale.cash_received) })

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
-import type { Sale } from '../../lib/types'
+import type { PaymentMethod, Sale } from '../../lib/types'
 
 export interface PendingInvoice {
   id: string
@@ -12,7 +12,7 @@ export interface PendingInvoice {
   total: number
   cash_amount: number
   card_amount: number
-  payment_method: 'cash' | 'card' | 'split'
+  payment_method: PaymentMethod
   items_count: number
   adjusted: boolean
   bundle: string | null

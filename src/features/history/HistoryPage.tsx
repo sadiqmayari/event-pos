@@ -59,6 +59,7 @@ export function HistoryPage() {
           <option value="card">Card</option>
           <option value="qr">QR</option>
           <option value="split">Cash + Card</option>
+          <option value="qr_cash">QR + Cash</option>
         </Select>
         <Select className="w-auto" value={f.status} onChange={(e) => set({ status: e.target.value as SalesFilter['status'] })}>
           <option value="">Completed & voided</option>

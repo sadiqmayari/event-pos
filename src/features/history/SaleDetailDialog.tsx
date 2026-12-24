@@ -79,7 +79,7 @@ export function SaleDetailDialog({ saleId, onClose }: { saleId: string | null; o
               <div className="space-y-3 rounded-xl border-2 border-rose-200 p-4">
                 <p className="font-semibold text-rose-800">
                   Void invoice #{sale.invoice_no} ({formatRs(sale.total)})? All {sale.items_count} item(s) go back into stock.
-                  Refund the customer {sale.payment_method === 'card' ? 'on the card machine' : sale.payment_method === 'qr' ? `${formatRs(sale.total)} (paid by QR: send it back to their account)` : sale.payment_method === 'split' ? `${formatRs(sale.cash_amount)} cash + ${formatRs(sale.card_amount)} on the card machine` : `${formatRs(sale.cash_amount)} in cash`}.
+                  Refund the customer {sale.payment_method === 'card' ? 'on the card machine' : sale.payment_method === 'qr' ? `${formatRs(sale.total)} (paid by QR: send it back to their account)` : sale.payment_method === 'split' ? `${formatRs(sale.cash_amount)} cash + ${formatRs(sale.card_amount)} on the card machine` : sale.payment_method === 'qr_cash' ? `${formatRs(sale.cash_amount)} cash + ${formatRs(sale.qr_amount ?? 0)} back to their account (paid by QR)` : `${formatRs(sale.cash_amount)} in cash`}.
                 </p>
                 {voidError && <ErrorBox>{voidError}</ErrorBox>}
                 <Field label="Reason *"><Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Customer returned items" /></Field>

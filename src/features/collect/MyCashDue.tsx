@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { supabase } from '../../lib/supabase'
 import { formatRs } from '../../lib/money'
+import { isPartCash } from '../../lib/types'
 import { cx } from '../../components/ui'
 import { useAuth } from '../../auth/AuthProvider'
 import { useCurrentEvent } from '../events/useEvents'
@@ -46,5 +47,5 @@ export function HandoverChip({ sale }: { sale: { status: string; payment_method:
   if (sale.cash_received_at) {
     return <span className="rounded-full border border-emerald-600 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">✓ Handed in {new Date(sale.cash_received_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
   }
-  return <span className="rounded-full border border-amber-500 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">{sale.payment_method === 'split' ? `Cash ${formatRs(sale.cash_amount)} pending` : 'Cash pending'}</span>
+  return <span className="rounded-full border border-amber-500 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">{isPartCash(sale.payment_method) ? `Cash ${formatRs(sale.cash_amount)} pending` : 'Cash pending'}</span>
 }

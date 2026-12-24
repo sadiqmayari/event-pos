@@ -102,6 +102,7 @@ The **Sell** tab is the main screen. On a tablet in landscape and on a laptop, p
    - **Cash:** use the keypad or the quick buttons (Exact, Rs 3,000, Rs 5,000…). *Change to give* updates as you type.
    - **Card:** charge the amount on the bank's card machine first, then optionally type the last 4 digits or a reference.
    - **QR:** the customer scans your QR and pays the full amount. Check that the money has arrived, optionally type a reference, then complete the sale. QR is counted separately from card in History, Reports and exports, and is never part of the cash to hand in.
+   - **QR + Cash:** type the amount paid by QR; the rest is cash. Only the cash part is handed in by the cashier.
    - **Cash + Card:** enter the card part. The cash part is calculated, and you enter the cash received.
 6. **"Sale complete" appears only after the database confirms the sale.** It shows the invoice number and the change to give. Stock drops on every device straight away.
 7. **Two tills, last item:** set a product's stock to 1, put it in the cart on two devices, and charge both. The first succeeds; the second shows *"only 0 left"* and offers **Fix cart to available stock**.

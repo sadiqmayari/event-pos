@@ -4,7 +4,7 @@ import { Button, cx, ErrorBox, Input, Modal, Spinner } from '../../components/ui
 import { NumPad } from '../../components/NumPad'
 import { formatRs } from '../../lib/money'
 import type { Totals } from '../../lib/pricing'
-import { isCashless, PAYMENT_LABEL, type PaymentMethod, type Sale } from '../../lib/types'
+import { isCashless, isPartCash, PAYMENT_LABEL, type PaymentMethod, type Sale } from '../../lib/types'
 import type { AppError } from '../../lib/errors'
 import { useCart } from './cartStore'
 import { buildLocalSale, buildPayload, rememberLastSale, submitSale, type PriceChange, type StockShortage } from './submitSale'
@@ -61,22 +61,25 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
 
   const total = totals.total
   const cashless = isCashless(method)
-  const cardN = Number(card || 0)
-  const cashDue = method === 'cash' ? total : method === 'split' ? Math.max(0, total - cardN) : 0
+  const partCash = isPartCash(method)
+  const byQr = method === 'qr' || method === 'qr_cash'
+  const partName = byQr ? 'QR' : 'Card'
+  const cardN = Number(card || 0) // the card or QR part of a two-part payment
+  const cashDue = method === 'cash' ? total : partCash ? Math.max(0, total - cardN) : 0
   const receivedN = received === '' ? cashDue : Number(received)
   const change = Math.max(0, receivedN - cashDue)
 
   const problem = useMemo(() => {
-    if (method === 'split' && (cardN <= 0 || cardN >= total)) return `Card part must be between Rs 1 and ${formatRs(Math.max(total - 1, 0))}.`
+    if (partCash && (cardN <= 0 || cardN >= total)) return `${partName} part must be between Rs 1 and ${formatRs(Math.max(total - 1, 0))}.`
     if (!cashless && receivedN < cashDue) return `Cash received is less than ${formatRs(cashDue)}.`
     return null
-  }, [method, cashless, cardN, total, receivedN, cashDue])
+  }, [partCash, partName, cashless, cardN, total, receivedN, cashDue])
 
   async function complete() {
     if (problem) return
     setPhase({ kind: 'saving' })
     const saleId = ensureSaleId()
-    const pay = { method, cashReceived: cashless ? null : receivedN, cardAmount: method === 'split' ? cardN : null, cardRef }
+    const pay = { method, cashReceived: cashless ? null : receivedN, cardAmount: method === 'split' ? cardN : null, qrAmount: method === 'qr_cash' ? cardN : null, cardRef }
     const finish = (sale: Sale) => {
       rememberLastSale(sale)
       clear() // the sale is safely stored — the cart can go
@@ -129,10 +132,10 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
         <div className={cx('grid gap-3 md:grid-cols-[1fr_320px] md:gap-6', saving && 'pointer-events-none opacity-60')}>
           {/* phones: compact so the keypad and Complete sale fit without scrolling */}
           <div className="space-y-3 md:space-y-4">
-            <div className="grid grid-cols-4 gap-1.5 md:gap-2">
-              {(['cash', 'card', 'qr', 'split'] as PaymentMethod[]).map((m) => (
-                <button key={m} type="button" aria-pressed={method === m} onClick={() => { setMethod(m); if (m !== method) setCardRef(''); setField(m === 'split' ? 'card' : 'received') }}
-                  className={cx('flex h-12 items-center justify-center gap-1.5 rounded-2xl border-2 px-1 text-sm leading-tight font-bold transition-colors md:h-16 md:text-base',
+            <div className="grid grid-cols-5 gap-1.5 md:gap-2">
+              {(['cash', 'card', 'qr', 'split', 'qr_cash'] as PaymentMethod[]).map((m) => (
+                <button key={m} type="button" aria-pressed={method === m} onClick={() => { setMethod(m); if (m !== method) { setCardRef(''); setCard(''); setReceived('') } setField(isPartCash(m) ? 'card' : 'received') }}
+                  className={cx('flex h-12 items-center justify-center gap-1.5 rounded-2xl border-2 px-1 text-xs leading-tight font-bold transition-colors max-md:flex-col max-md:gap-0.5 md:h-16 md:text-sm',
                     method === m ? 'border-teal-700 bg-teal-700 text-white shadow-md shadow-teal-700/20' : 'border-line bg-white text-slate-700 hover:border-slate-300')}>
                   {m === 'cash' ? <Banknote className="size-5 shrink-0" aria-hidden /> : m === 'card' ? <CreditCard className="size-5 shrink-0" aria-hidden /> : m === 'qr' ? <QrCode className="size-5 shrink-0" aria-hidden /> : null}
                   {PAYMENT_LABEL[m]}
@@ -144,8 +147,8 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
               <>
                 {/* phones: boxes side by side; larger screens: stacked */}
                 <div className="grid grid-cols-2 gap-2 md:grid-cols-1 md:gap-4">
-                  {method === 'split' && <>
-                    <AmountBox label="Card amount" value={card ? formatRs(cardN) : 'Enter'} active={field === 'card'} onClick={() => setField('card')} />
+                  {partCash && <>
+                    <AmountBox label={`${partName} amount`} value={card ? formatRs(cardN) : 'Enter'} active={field === 'card'} onClick={() => setField('card')} />
                     <div className="hidden md:block"><Row label="Cash part" value={formatRs(cashDue)} /></div>
                   </>}
                   <AmountBox label="Cash received" value={received === '' ? formatRs(cashDue) : formatRs(receivedN)}
@@ -158,13 +161,13 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
                     </div>
                     <div className="text-2xl font-extrabold tracking-tight whitespace-nowrap tabular-nums max-[380px]:text-xl md:text-4xl">{formatRs(change)}</div>
                   </div>
-                  {/* phones, cash + card: card reference sits beside the change box */}
-                  {method === 'split' && (
-                    <Input value={cardRef} maxLength={30} onChange={(e) => setCardRef(e.target.value)} aria-label="Card last 4 digits or reference (optional)"
-                      placeholder="Card last 4 / ref" className="h-full md:hidden" />
+                  {/* phones, two-part payment: reference sits beside the change box */}
+                  {partCash && (
+                    <Input value={cardRef} maxLength={30} onChange={(e) => setCardRef(e.target.value)} aria-label={byQr ? 'QR payment reference (optional)' : 'Card last 4 digits or reference (optional)'}
+                      placeholder={byQr ? 'QR ref' : 'Card last 4 / ref'} className="h-full md:hidden" />
                   )}
                   <div className={cx('no-scrollbar col-span-2 -mx-1 flex gap-2 overflow-x-auto px-1 md:col-span-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0',
-                    method === 'split' && 'max-md:hidden')}>
+                    partCash && 'max-md:hidden')}>
                     {quickCash(cashDue).map((v) => (
                       <button key={v} type="button" onClick={() => { setReceived(String(v)); setField('received') }}
                         className="h-10 shrink-0 rounded-full border border-line bg-white px-4 font-bold tabular-nums shadow-xs active:bg-slate-100 md:h-12 md:min-w-24">
@@ -176,17 +179,17 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
               </>
             )}
             {method !== 'cash' && (
-              <label className={cx('block', method === 'split' && 'max-md:hidden')}>
-                <span className="mb-1 block text-sm font-medium text-slate-700 max-md:sr-only">{method === 'qr' ? 'QR payment reference (optional)' : 'Card last 4 digits or reference (optional)'}</span>
-                <Input value={cardRef} maxLength={30} onChange={(e) => setCardRef(e.target.value)} placeholder={method === 'qr' ? 'QR payment ref (optional)' : 'Card last 4 digits / ref (optional)'} />
-                <span className={cx('mt-1 block text-xs text-slate-500', method === 'split' && 'max-md:hidden')}>
-                  {method === 'qr'
-                    ? <>Customer scans your QR and pays {formatRs(total)}. Check that the money has arrived, then complete the sale here.</>
-                    : <>Charge {formatRs(method === 'split' ? cardN : total)} on the bank card machine first, then complete the sale here.</>}
+              <label className={cx('block', partCash && 'max-md:hidden')}>
+                <span className="mb-1 block text-sm font-medium text-slate-700 max-md:sr-only">{byQr ? 'QR payment reference (optional)' : 'Card last 4 digits or reference (optional)'}</span>
+                <Input value={cardRef} maxLength={30} onChange={(e) => setCardRef(e.target.value)} placeholder={byQr ? 'QR payment ref (optional)' : 'Card last 4 digits / ref (optional)'} />
+                <span className={cx('mt-1 block text-xs text-slate-500', partCash && 'max-md:hidden')}>
+                  {byQr
+                    ? <>Customer scans your QR and pays {formatRs(partCash ? cardN : total)}. Check that the money has arrived, then complete the sale here.</>
+                    : <>Charge {formatRs(partCash ? cardN : total)} on the bank card machine first, then complete the sale here.</>}
                 </span>
               </label>
             )}
-            {problem && (received !== '' || (method === 'split' && card !== '')) && <p className="text-sm text-rose-600 md:text-base">{problem}</p>}
+            {problem && (received !== '' || (partCash && card !== '')) && <p className="text-sm text-rose-600 md:text-base">{problem}</p>}
           </div>
 
           {!cashless ? (
@@ -304,6 +307,7 @@ function DoneView({ sale, onNext, print, onPrint }: { sale: Sale; onNext: () => 
               Total {formatRs(sale.total)}
               {sale.cash_received != null && <> · Cash {formatRs(sale.cash_received)}</>}
               {sale.card_amount > 0 && <> · Card {formatRs(sale.card_amount)}</>}
+              {(sale.qr_amount ?? 0) > 0 && <> · QR {formatRs(sale.qr_amount ?? 0)}</>}
             </div>
           </div>
         ) : (
