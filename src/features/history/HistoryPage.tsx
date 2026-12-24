@@ -4,7 +4,7 @@ import { Badge, Button, Card, cx, EmptyState, ErrorBox, Input, PageHeader, Selec
 import { errorMessage } from '../../lib/errors'
 import { formatRs } from '../../lib/money'
 import { formatDayKey, formatTime, formatDate, localDateKey, eventDayKeys } from '../../lib/time'
-import type { PaymentMethod } from '../../lib/types'
+import { PAYMENT_LABEL, type PaymentMethod } from '../../lib/types'
 import { useSalesList, useStaffList, type SalesFilter } from './useSales'
 import { SaleDetailDialog } from './SaleDetailDialog'
 import { MyShiftCard } from '../reports/CashierCashup'
@@ -57,6 +57,7 @@ export function HistoryPage() {
           <option value="">All payments</option>
           <option value="cash">Cash</option>
           <option value="card">Card</option>
+          <option value="qr">QR</option>
           <option value="split">Cash + Card</option>
         </Select>
         <Select className="w-auto" value={f.status} onChange={(e) => set({ status: e.target.value as SalesFilter['status'] })}>
@@ -92,7 +93,7 @@ export function HistoryPage() {
                       {s.status === 'voided' ? <Badge tone="red">Void</Badge> : <HandoverChip sale={s} />}
                     </span>
                     <span className="mt-0.5 block truncate text-sm text-muted">
-                      {f.day ? formatTime(s.created_at) : `${formatDate(s.created_at)} ${formatTime(s.created_at)}`} · {s.cashier_name} · <span className="capitalize">{s.payment_method === 'split' ? 'Cash + Card' : s.payment_method}</span>
+                      {f.day ? formatTime(s.created_at) : `${formatDate(s.created_at)} ${formatTime(s.created_at)}`} · {s.cashier_name} · {PAYMENT_LABEL[s.payment_method]}
                     </span>
                   </span>
                   <span className="text-right">
@@ -118,7 +119,7 @@ export function HistoryPage() {
                     <td className="px-4 py-3 font-bold">#{s.invoice_no}</td>
                     <td className="px-4 py-3">{f.day ? formatTime(s.created_at) : `${formatDate(s.created_at)} ${formatTime(s.created_at)}`}</td>
                     <td className="px-4 py-3">{s.cashier_name}</td>
-                    <td className="px-4 py-3 capitalize">{s.payment_method === 'split' ? 'Cash + Card' : s.payment_method}</td>
+                    <td className="px-4 py-3">{PAYMENT_LABEL[s.payment_method]}</td>
                     <td className="px-4 py-3 text-right">{s.items_count}</td>
                     <td className={cx('px-4 py-3 text-right font-semibold tabular-nums', s.status === 'voided' && 'line-through')}>{formatRs(s.total)}</td>
                     <td className="px-4 py-3 text-right">{s.status === 'voided' ? <Badge tone="red">Void</Badge> : <span className="inline-flex items-center gap-2"><HandoverChip sale={s} /><span className="text-sm font-semibold text-teal-700">View ›</span></span>}</td>

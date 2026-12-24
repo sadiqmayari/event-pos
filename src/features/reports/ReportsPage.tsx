@@ -16,7 +16,7 @@ import { EventPicker } from '../events/EventPicker'
 
 interface DayRow {
   day: string; invoices: number; items: number; gross: number; discounts: number; total: number
-  cash: number; card: number; voided_invoices: number; voided_total: number
+  cash: number; card: number; qr: number; voided_invoices: number; voided_total: number
 }
 interface TopRow { product_id: string; name: string; category: string; qty: number; revenue: number }
 interface CashCount { id: number; day: string; opening_float: number; expected_cash: number; counted_cash: number; difference: number; notes: string | null; counted_by_name: string | null; created_at: string }
@@ -39,7 +39,7 @@ export function ReportsPage() {
     queryFn: async () => {
       const { data, error } = await supabase.rpc('daily_summary', { p_from: from, p_to: to, p_tz: userTimeZone, p_event: eventId })
       if (error) throw error
-      return (data as Record<string, unknown>[]).map(num) as unknown as DayRow[]
+      return (data as Record<string, unknown>[]).map((r) => ({ qr: 0, ...num(r) })) as unknown as DayRow[]
     },
   })
   const top = useQuery({
@@ -56,8 +56,8 @@ export function ReportsPage() {
   const rows = summary.data ?? []
   const totals = rows.reduce((t, r) => ({
     invoices: t.invoices + r.invoices, items: t.items + r.items, gross: t.gross + r.gross, discounts: t.discounts + r.discounts,
-    total: t.total + r.total, cash: t.cash + r.cash, card: t.card + r.card, voided_invoices: t.voided_invoices + r.voided_invoices, voided_total: t.voided_total + r.voided_total,
-  }), { invoices: 0, items: 0, gross: 0, discounts: 0, total: 0, cash: 0, card: 0, voided_invoices: 0, voided_total: 0 })
+    total: t.total + r.total, cash: t.cash + r.cash, card: t.card + r.card, qr: t.qr + r.qr, voided_invoices: t.voided_invoices + r.voided_invoices, voided_total: t.voided_total + r.voided_total,
+  }), { invoices: 0, items: 0, gross: 0, discounts: 0, total: 0, cash: 0, card: 0, qr: 0, voided_invoices: 0, voided_total: 0 })
   const sel = selected === 'all' ? totals : rows.find((r) => r.day === selected)
 
   return (
@@ -87,7 +87,7 @@ export function ReportsPage() {
               selected === key ? 'border-teal-500 ring-2 ring-teal-500/20' : 'border-line')}>
             <span className="block truncate text-xs font-semibold text-muted">{label}</span>
             <span className="block text-lg font-extrabold tabular-nums">{formatRs(r.total)}</span>
-            <span className="block text-xs text-muted tabular-nums">{r.invoices} inv · Cash {formatRs(r.cash)} · Card {formatRs(r.card)}</span>
+            <span className="block text-xs text-muted tabular-nums">{r.invoices} inv · Cash {formatRs(r.cash)} · Card {formatRs(r.card)} · QR {formatRs(r.qr)}</span>
             {r.voided_invoices > 0 && <span className="block text-xs text-rose-700">{r.voided_invoices} void · {formatRs(r.voided_total)}</span>}
           </button>
         ))}
@@ -95,12 +95,12 @@ export function ReportsPage() {
 
       {/* per-day table (tablet/desktop) */}
       <div className="hidden overflow-x-auto rounded-2xl border border-line bg-white shadow-card md:block">
-        <table className="w-full min-w-[860px] text-right">
+        <table className="w-full min-w-[940px] text-right">
           <thead className="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
             <tr>
               <th className="px-4 py-3 text-left">Day</th><th className="px-4 py-3">Invoices</th><th className="px-4 py-3">Items</th>
               <th className="px-4 py-3">Gross</th><th className="px-4 py-3">Discounts</th><th className="px-4 py-3">Net sales</th>
-              <th className="px-4 py-3">Cash</th><th className="px-4 py-3">Card</th><th className="px-4 py-3">Voids</th>
+              <th className="px-4 py-3">Cash</th><th className="px-4 py-3">Card</th><th className="px-4 py-3">QR</th><th className="px-4 py-3">Voids</th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
@@ -111,7 +111,7 @@ export function ReportsPage() {
                 <td className="px-4 py-3">{r.invoices}</td><td className="px-4 py-3">{r.items}</td>
                 <td className="px-4 py-3">{formatRs(r.gross)}</td><td className="px-4 py-3">{formatRs(r.discounts)}</td>
                 <td className="px-4 py-3 font-bold">{formatRs(r.total)}</td>
-                <td className="px-4 py-3">{formatRs(r.cash)}</td><td className="px-4 py-3">{formatRs(r.card)}</td>
+                <td className="px-4 py-3">{formatRs(r.cash)}</td><td className="px-4 py-3">{formatRs(r.card)}</td><td className="px-4 py-3">{formatRs(r.qr)}</td>
                 <td className="px-4 py-3 text-rose-700">{r.voided_invoices ? `${r.voided_invoices} · ${formatRs(r.voided_total)}` : '–'}</td>
               </tr>
             ))}
@@ -120,7 +120,7 @@ export function ReportsPage() {
               <td className="px-4 py-3">{totals.invoices}</td><td className="px-4 py-3">{totals.items}</td>
               <td className="px-4 py-3">{formatRs(totals.gross)}</td><td className="px-4 py-3">{formatRs(totals.discounts)}</td>
               <td className="px-4 py-3">{formatRs(totals.total)}</td>
-              <td className="px-4 py-3">{formatRs(totals.cash)}</td><td className="px-4 py-3">{formatRs(totals.card)}</td>
+              <td className="px-4 py-3">{formatRs(totals.cash)}</td><td className="px-4 py-3">{formatRs(totals.card)}</td><td className="px-4 py-3">{formatRs(totals.qr)}</td>
               <td className="px-4 py-3 text-rose-700">{totals.voided_invoices ? `${totals.voided_invoices} · ${formatRs(totals.voided_total)}` : '–'}</td>
             </tr>
           </tbody>
@@ -142,6 +142,7 @@ export function ReportsPage() {
               <Stat label="Net sales" value={formatRs(sel.total)} big />
               <Stat label="Cash" value={formatRs(sel.cash)} />
               <Stat label="Card" value={formatRs(sel.card)} />
+              <Stat label="QR" value={formatRs(sel.qr)} />
               <Stat label="Invoices" value={String(sel.invoices)} />
               <Stat label="Items sold" value={String(sel.items)} />
               <Stat label="Average sale" value={formatRs(sel.invoices ? Math.round(sel.total / sel.invoices) : 0)} />

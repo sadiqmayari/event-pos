@@ -78,7 +78,10 @@ export function stockLevel(p: Pick<Product, 'stock_qty' | 'low_stock_threshold'>
   return 'ok'
 }
 
-export type PaymentMethod = 'cash' | 'card' | 'split'
+export type PaymentMethod = 'cash' | 'card' | 'qr' | 'split'
+export const PAYMENT_LABEL: Record<PaymentMethod, string> = { cash: 'Cash', card: 'Card', qr: 'QR', split: 'Cash + Card' }
+/** Paid in full without cash: nothing received, no change, nothing to hand in. */
+export const isCashless = (m: PaymentMethod) => m === 'card' || m === 'qr'
 
 export interface SaleItem {
   id: number
@@ -147,6 +150,8 @@ export interface Sale {
   payment_method: PaymentMethod
   cash_amount: number
   card_amount: number
+  /** migration 020; missing in sales saved on a device before it */
+  qr_amount?: number
   cash_received: number | null
   change_due: number
   card_ref: string | null

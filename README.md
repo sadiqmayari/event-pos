@@ -37,6 +37,7 @@ A point-of-sale PWA for a 4-day sales event. React + Vite + TypeScript + Tailwin
    17. `supabase/migrations/017_stock_closing.sql`
    18. `supabase/migrations/018_top_sellers.sql`
    19. `supabase/migrations/019_sell_without_stock.sql`
+   20. `supabase/migrations/020_qr_payment.sql`
    9. *(optional, sample data)* `supabase/seed.sql` adds 40 sample products.
    10. *(optional, after creating a staff user)* `supabase/fake_sales.sql` creates 50 fake sales over the last 4 days through the real sale logic. Run `supabase/reset_test_data.sql` **before the event** to delete all test sales, put the sold stock back, and restart invoice numbers at 1.
 4. **Create your own login (first admin only):** open **Authentication → Users → Add user → Create new user**, enter an email and password, and tick *Auto confirm user*. Each new user gets a `profiles` row automatically, with the role **cashier**. Everyone after you is added from the app (step 6).
@@ -100,6 +101,7 @@ The **Sell** tab is the main screen. On a tablet in landscape and on a laptop, p
 5. **Charge:**
    - **Cash:** use the keypad or the quick buttons (Exact, Rs 3,000, Rs 5,000…). *Change to give* updates as you type.
    - **Card:** charge the amount on the bank's card machine first, then optionally type the last 4 digits or a reference.
+   - **QR:** the customer scans your QR and pays the full amount. Check that the money has arrived, optionally type a reference, then complete the sale. QR is counted separately from card in History, Reports and exports, and is never part of the cash to hand in.
    - **Cash + Card:** enter the card part. The cash part is calculated, and you enter the cash received.
 6. **"Sale complete" appears only after the database confirms the sale.** It shows the invoice number and the change to give. Stock drops on every device straight away.
 7. **Two tills, last item:** set a product's stock to 1, put it in the cart on two devices, and charge both. The first succeeds; the second shows *"only 0 left"* and offers **Fix cart to available stock**.
@@ -152,13 +154,13 @@ Phones and tablets without a printer can send their receipts to a laptop that ha
 **Void / refund (admin):** in a sale's detail, choose **Void / refund…** and give a reason. In one transaction, all items go back into stock, the invoice is marked VOID (it stays in history and still prints with a VOID banner), the stock ledger records the return, and the audit log records who voided it and why. The screen tells you how much to refund in cash and/or on the card machine.
 
 **Reports (admin):** set the **event first day** and **number of days** in Settings first.
-- A table with one row per event day: invoices, items, gross, discounts, net sales, cash, card and voids, plus a total row. Tap a day for its details and **top products** (or choose *Whole event*).
+- A table with one row per event day: invoices, items, gross, discounts, net sales, cash, card, QR and voids, plus a total row. Tap a day for its details and **top products** (or choose *Whole event*).
 - **End-of-day cash count:** *expected in drawer* = opening cash (from Settings) + cash taken that day (cash sales net of change, plus the cash part of split payments). Enter the counted cash to see the difference (over/short) and save it. Saved counts are listed.
 - **Sales by item:** every product with quantity sold, revenue, share of revenue and stock left, for any single day or the whole event. Search, sort by any column, tick *Include items not sold* to list products with no sales, and **Export CSV**.
-- **Cash by cashier:** one row per cashier for the chosen day: invoices, sales, card, cash taken, float given, cash collected, and **still to collect** (float + cash sales − collected).
+- **Cash by cashier:** one row per cashier for the chosen day: invoices, sales, card, QR, cash taken, float given, cash collected, and **still to collect** (float + cash sales − collected).
   - **Give float:** records change money handed to a cashier. It's added to what they owe.
   - **Collect cash:** shows what the cashier should hand over. Enter what you counted to see *exact / short / over*, then save. Collect as many times a day as you like; every collection keeps its expected amount and difference. **Show cash log** lists all floats and collections. Export CSV is available.
-  - Card sales are settled by the bank, so they're never collected from the cashier.
+  - Card and QR sales go to the bank account, so they're never collected from the cashier.
   - Every cashier sees **My sales today** at the top of History, with their *cash to hand over*. They see only their own figures.
 - Offline sales count on the day they were actually made (the device's time), even if they sync later.
 - **Export:** Sales CSV (one row per invoice), Sales items CSV (one row per product line), Stock movements CSV, and a **Full backup** (all tables as JSON). Download a backup at the end of every day.

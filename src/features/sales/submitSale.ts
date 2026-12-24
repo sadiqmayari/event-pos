@@ -3,7 +3,7 @@ import { toAppError, type AppError } from '../../lib/errors'
 import { getDeviceId } from '../../lib/device'
 import { userTimeZone } from '../../lib/time'
 import type { CartLine, Discount, Totals } from '../../lib/pricing'
-import type { PaymentMethod, Sale, SaleItem } from '../../lib/types'
+import { isCashless, type PaymentMethod, type Sale, type SaleItem } from '../../lib/types'
 import { setNetworkDown } from '../offline/outbox'
 import { getCachedEvent } from '../events/useEvents'
 
@@ -50,7 +50,7 @@ export function buildPayload(saleId: string, lines: CartLine[], billDiscount: Di
     bill_discount_reason_id: billDiscount?.value ? billDiscount.reasonId ?? null : null,
     bill_discount_note: billDiscount?.value ? billDiscount.note ?? null : null,
     payment_method: pay.method,
-    cash_received: pay.method === 'card' ? null : pay.cashReceived,
+    cash_received: isCashless(pay.method) ? null : pay.cashReceived,
     card_amount: pay.method === 'split' ? pay.cardAmount : null,
     card_ref: pay.method === 'cash' ? null : pay.cardRef.trim() || null,
   }
@@ -83,8 +83,9 @@ export async function submitSale(payload: ReturnType<typeof buildPayload>, timeo
 export function buildLocalSale(payload: ReturnType<typeof buildPayload>, totals: Totals, cashier: { id: string; name: string }, billReasonName?: string): Sale {
   const now = payload.client_created_at
   const cash = payload.payment_method === 'cash' ? totals.total : payload.payment_method === 'split' ? totals.total - (payload.card_amount ?? 0) : 0
-  const card = totals.total - cash
-  const received = payload.payment_method === 'card' ? null : payload.cash_received ?? cash
+  const qr = payload.payment_method === 'qr' ? totals.total : 0
+  const card = totals.total - cash - qr
+  const received = isCashless(payload.payment_method) ? null : payload.cash_received ?? cash
   const items: SaleItem[] = []
   for (const l of totals.lines) {
     if (l.bundle) { items.push(...expandBundle(l, items.length)); continue }
@@ -107,7 +108,7 @@ export function buildLocalSale(payload: ReturnType<typeof buildPayload>, totals:
     bill_discount_value: totals.billDiscountAmount > 0 ? payload.bill_discount_value : null,
     bill_discount_amount: totals.billDiscountAmount, total: totals.total,
     bill_discount_reason_name: totals.billDiscountAmount > 0 ? billReasonName ?? null : null,
-    payment_method: payload.payment_method, cash_amount: cash, card_amount: card,
+    payment_method: payload.payment_method, cash_amount: cash, card_amount: card, qr_amount: qr,
     cash_received: received, change_due: received == null ? 0 : Math.max(0, received - cash), card_ref: payload.card_ref,
     items_count: items.reduce((t, i) => t + i.qty, 0), status: 'completed', voided_at: null, voided_by: null, voided_by_name: null, void_reason: null,
     synced_from_offline: true, items,

@@ -42,7 +42,7 @@ export function MyCashDue({ className }: { className?: string }) {
 /** Small per-invoice chip for history lists. */
 export function HandoverChip({ sale }: { sale: { status: string; payment_method: string; cash_amount: number; cash_received_at?: string | null } }) {
   if (sale.status !== 'completed') return null
-  if (sale.cash_amount <= 0) return <span className="rounded-full border border-slate-300 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-600">Card</span>
+  if (sale.cash_amount <= 0) return <span className="rounded-full border border-slate-300 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-600">{sale.payment_method === 'qr' ? 'QR' : 'Card'}</span>
   if (sale.cash_received_at) {
     return <span className="rounded-full border border-emerald-600 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">✓ Handed in {new Date(sale.cash_received_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
   }

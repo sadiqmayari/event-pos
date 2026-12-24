@@ -68,7 +68,7 @@ export function CollectPage() {
     const hit = pending.find((p) => p.invoice_no === no)
     if (!hit) {
       const done = received.find((r) => r.invoice_no === no)
-      toast(done ? `#${no} was already received at ${timeOf(done.received_at)} by ${done.received_by_name ?? 'the desk'}` : `#${no} is not waiting for cash (card-only, voided or unknown)`, 'info')
+      toast(done ? `#${no} was already received at ${timeOf(done.received_at)} by ${done.received_by_name ?? 'the desk'}` : `#${no} is not waiting for cash (card, QR, voided or unknown)`, 'info')
       return
     }
     setSel((s) => new Set(s).add(hit.id))
@@ -124,7 +124,7 @@ export function CollectPage() {
             <span className="flex items-center gap-1.5"><span className="size-3.5 rounded border-2 border-amber-500 bg-amber-100" />Waiting</span>
             <span className="flex items-center gap-1.5"><span className="size-3.5 rounded border-2 border-red-600 bg-red-100" />Waiting over {LATE_MIN} min</span>
             <span className="flex items-center gap-1.5"><span className="size-3.5 rounded bg-teal-700" />Selected</span>
-            <span className="sm:ml-auto">Tap ✎ on an invoice to add or change a discount. Card-only invoices never wait here.</span>
+            <span className="sm:ml-auto">Tap ✎ on an invoice to add or change a discount. Card-only and QR invoices never wait here.</span>
           </div>
           {groups.length === 0 ? (
             <EmptyState title="All cash is in">No invoice is waiting for its cash right now.</EmptyState>

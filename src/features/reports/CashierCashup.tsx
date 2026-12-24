@@ -12,7 +12,7 @@ import { formatDayKey, formatTime, localDateKey, userTimeZone } from '../../lib/
 import { useCurrentEvent } from '../events/useEvents'
 
 export interface CashierRow {
-  cashier_id: string; cashier_name: string; invoices: number; items: number; total: number; cash: number; card: number
+  cashier_id: string; cashier_name: string; invoices: number; items: number; total: number; cash: number; card: number; qr: number
   voided_invoices: number; floats: number; collected: number; outstanding: number; last_collection_at: string | null
 }
 interface Entry {
@@ -30,7 +30,7 @@ export function useCashierSummary(day: string, eventId: string | null) {
     queryFn: async () => {
       const { data, error } = await supabase.rpc('cashier_summary', { p_day: day, p_tz: userTimeZone, p_event: eventId })
       if (error) throw error
-      return (data as Record<string, unknown>[]).map(toNum) as unknown as CashierRow[]
+      return (data as Record<string, unknown>[]).map((r) => ({ qr: 0, ...toNum(r) })) as unknown as CashierRow[]
     },
     refetchInterval: 30_000,
   })
@@ -55,13 +55,13 @@ export function CashierCashup({ days, eventId, readOnly }: { days: string[]; eve
 
   const rows = summary.data ?? []
   const t = rows.reduce((a, r) => ({
-    invoices: a.invoices + r.invoices, total: a.total + r.total, cash: a.cash + r.cash, card: a.card + r.card,
+    invoices: a.invoices + r.invoices, total: a.total + r.total, cash: a.cash + r.cash, card: a.card + r.card, qr: a.qr + r.qr,
     floats: a.floats + r.floats, collected: a.collected + r.collected, outstanding: a.outstanding + r.outstanding,
-  }), { invoices: 0, total: 0, cash: 0, card: 0, floats: 0, collected: 0, outstanding: 0 })
+  }), { invoices: 0, total: 0, cash: 0, card: 0, qr: 0, floats: 0, collected: 0, outstanding: 0 })
 
   function exportCsv() {
     downloadFile(`cash-by-cashier_${day}.csv`, toCsv(rows.map((r) => ({
-      day, cashier: r.cashier_name, invoices: r.invoices, items: r.items, total_sales: r.total, card: r.card,
+      day, cashier: r.cashier_name, invoices: r.invoices, items: r.items, total_sales: r.total, card: r.card, qr: r.qr,
       cash_sales: r.cash, float_given: r.floats, cash_collected: r.collected, still_to_collect: r.outstanding, voided_invoices: r.voided_invoices,
     }))))
   }
@@ -86,7 +86,7 @@ export function CashierCashup({ days, eventId, readOnly }: { days: string[]; eve
           <thead className="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
             <tr>
               <th className="px-3 py-2 text-left">Cashier</th><th className="px-3 py-2">Invoices</th><th className="px-3 py-2">Sales</th>
-              <th className="px-3 py-2">Card</th><th className="px-3 py-2">Cash sales</th><th className="px-3 py-2">Float given</th>
+              <th className="px-3 py-2">Card</th><th className="px-3 py-2">QR</th><th className="px-3 py-2">Cash sales</th><th className="px-3 py-2">Float given</th>
               <th className="px-3 py-2">Collected</th><th className="px-3 py-2">Still to collect</th><th className="px-3 py-2" />
             </tr>
           </thead>
@@ -101,6 +101,7 @@ export function CashierCashup({ days, eventId, readOnly }: { days: string[]; eve
                 <td className="px-3 py-2">{r.invoices}</td>
                 <td className="px-3 py-2">{formatRs(r.total)}</td>
                 <td className="px-3 py-2">{formatRs(r.card)}</td>
+                <td className="px-3 py-2">{formatRs(r.qr)}</td>
                 <td className="px-3 py-2">{formatRs(r.cash)}</td>
                 <td className="px-3 py-2">{formatRs(r.floats)}</td>
                 <td className="px-3 py-2">{formatRs(r.collected)}</td>
@@ -114,13 +115,13 @@ export function CashierCashup({ days, eventId, readOnly }: { days: string[]; eve
               </tr>
             ))}
             {rows.length === 0 && !summary.isLoading && (
-              <tr><td colSpan={9} className="px-3 py-4 text-left text-slate-500">No sales or cash entries for this day yet.</td></tr>
+              <tr><td colSpan={10} className="px-3 py-4 text-left text-slate-500">No sales or cash entries for this day yet.</td></tr>
             )}
             {rows.length > 1 && (
               <tr className="border-t-2 border-slate-300 font-bold">
                 <td className="px-3 py-2 text-left">All cashiers</td>
                 <td className="px-3 py-2">{t.invoices}</td><td className="px-3 py-2">{formatRs(t.total)}</td>
-                <td className="px-3 py-2">{formatRs(t.card)}</td><td className="px-3 py-2">{formatRs(t.cash)}</td>
+                <td className="px-3 py-2">{formatRs(t.card)}</td><td className="px-3 py-2">{formatRs(t.qr)}</td><td className="px-3 py-2">{formatRs(t.cash)}</td>
                 <td className="px-3 py-2">{formatRs(t.floats)}</td><td className="px-3 py-2">{formatRs(t.collected)}</td>
                 <td className="px-3 py-2">{formatRs(t.outstanding)}</td><td />
               </tr>
@@ -129,7 +130,7 @@ export function CashierCashup({ days, eventId, readOnly }: { days: string[]; eve
         </table>
       </div>
       <p className="text-xs text-slate-500">
-        Card sales are settled by the bank, not collected from the cashier. Admins appear here only if they sold something themselves.
+        Card and QR sales go to the bank account, so they are not collected from the cashier. Admins appear here only if they sold something themselves.
       </p>
 
       <button type="button" className="text-sm font-semibold text-teal-700" onClick={() => setShowLog((x) => !x)}>
@@ -238,15 +239,16 @@ export function MyShiftCard() {
   const me = data?.find((r) => r.cashier_id === profile?.id)
   if (!me) return null
   return (
-    <div className="grid grid-cols-2 gap-3 rounded-2xl border border-teal-200 bg-teal-50 p-4 sm:grid-cols-5">
+    <div className="grid grid-cols-2 gap-3 rounded-2xl border border-teal-200 bg-teal-50 p-4 sm:grid-cols-6">
       <div className="col-span-2 sm:col-span-1">
         <div className="text-xs text-teal-800">My sales today</div>
         <div className="text-lg font-bold">{me.invoices} invoice{me.invoices === 1 ? '' : 's'}</div>
       </div>
       <Mini label="Total" value={formatRs(me.total)} />
       <Mini label="Card" value={formatRs(me.card)} />
+      <Mini label="QR" value={formatRs(me.qr)} />
       <Mini label="Cash taken" value={formatRs(me.cash)} />
-      <div className="rounded-xl bg-white p-2">
+      <div className="col-span-2 rounded-xl bg-white p-2 sm:col-span-1">
         <div className="text-xs text-slate-500">Cash to hand over{me.floats ? ' (incl. float)' : ''}</div>
         <div className="text-xl font-black tabular-nums text-amber-700">{formatRs(me.outstanding)}</div>
       </div>

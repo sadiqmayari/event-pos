@@ -1,10 +1,10 @@
-import { Banknote, CircleCheck, CloudOff, CreditCard } from 'lucide-react'
+import { Banknote, CircleCheck, CloudOff, CreditCard, QrCode } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Button, cx, ErrorBox, Input, Modal, Spinner } from '../../components/ui'
 import { NumPad } from '../../components/NumPad'
 import { formatRs } from '../../lib/money'
 import type { Totals } from '../../lib/pricing'
-import type { PaymentMethod, Sale } from '../../lib/types'
+import { isCashless, PAYMENT_LABEL, type PaymentMethod, type Sale } from '../../lib/types'
 import type { AppError } from '../../lib/errors'
 import { useCart } from './cartStore'
 import { buildLocalSale, buildPayload, rememberLastSale, submitSale, type PriceChange, type StockShortage } from './submitSale'
@@ -60,6 +60,7 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
   }, [open])
 
   const total = totals.total
+  const cashless = isCashless(method)
   const cardN = Number(card || 0)
   const cashDue = method === 'cash' ? total : method === 'split' ? Math.max(0, total - cardN) : 0
   const receivedN = received === '' ? cashDue : Number(received)
@@ -67,15 +68,15 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
 
   const problem = useMemo(() => {
     if (method === 'split' && (cardN <= 0 || cardN >= total)) return `Card part must be between Rs 1 and ${formatRs(Math.max(total - 1, 0))}.`
-    if (method !== 'card' && receivedN < cashDue) return `Cash received is less than ${formatRs(cashDue)}.`
+    if (!cashless && receivedN < cashDue) return `Cash received is less than ${formatRs(cashDue)}.`
     return null
-  }, [method, cardN, total, receivedN, cashDue])
+  }, [method, cashless, cardN, total, receivedN, cashDue])
 
   async function complete() {
     if (problem) return
     setPhase({ kind: 'saving' })
     const saleId = ensureSaleId()
-    const pay = { method, cashReceived: method === 'card' ? null : receivedN, cardAmount: method === 'split' ? cardN : null, cardRef }
+    const pay = { method, cashReceived: cashless ? null : receivedN, cardAmount: method === 'split' ? cardN : null, cardRef }
     const finish = (sale: Sale) => {
       rememberLastSale(sale)
       clear() // the sale is safely stored — the cart can go
@@ -128,18 +129,18 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
         <div className={cx('grid gap-3 md:grid-cols-[1fr_320px] md:gap-6', saving && 'pointer-events-none opacity-60')}>
           {/* phones: compact so the keypad and Complete sale fit without scrolling */}
           <div className="space-y-3 md:space-y-4">
-            <div className="grid grid-cols-3 gap-2">
-              {(['cash', 'card', 'split'] as PaymentMethod[]).map((m) => (
-                <button key={m} type="button" onClick={() => { setMethod(m); setField(m === 'split' ? 'card' : 'received') }}
-                  className={cx('flex h-12 items-center justify-center gap-2 rounded-2xl border-2 text-[15px] font-bold capitalize transition-colors md:h-16 md:text-lg',
+            <div className="grid grid-cols-4 gap-1.5 md:gap-2">
+              {(['cash', 'card', 'qr', 'split'] as PaymentMethod[]).map((m) => (
+                <button key={m} type="button" aria-pressed={method === m} onClick={() => { setMethod(m); if (m !== method) setCardRef(''); setField(m === 'split' ? 'card' : 'received') }}
+                  className={cx('flex h-12 items-center justify-center gap-1.5 rounded-2xl border-2 px-1 text-sm leading-tight font-bold transition-colors md:h-16 md:text-base',
                     method === m ? 'border-teal-700 bg-teal-700 text-white shadow-md shadow-teal-700/20' : 'border-line bg-white text-slate-700 hover:border-slate-300')}>
-                  {m === 'cash' ? <Banknote className="size-5" aria-hidden /> : m === 'card' ? <CreditCard className="size-5" aria-hidden /> : null}
-                  {m === 'split' ? 'Cash + Card' : m}
+                  {m === 'cash' ? <Banknote className="size-5 shrink-0" aria-hidden /> : m === 'card' ? <CreditCard className="size-5 shrink-0" aria-hidden /> : m === 'qr' ? <QrCode className="size-5 shrink-0" aria-hidden /> : null}
+                  {PAYMENT_LABEL[m]}
                 </button>
               ))}
             </div>
 
-            {method !== 'card' && (
+            {!cashless && (
               <>
                 {/* phones: boxes side by side; larger screens: stacked */}
                 <div className="grid grid-cols-2 gap-2 md:grid-cols-1 md:gap-4">
@@ -176,22 +177,24 @@ export function PaymentDialog({ open, totals, onClose, onFixStock, onFixPrices }
             )}
             {method !== 'cash' && (
               <label className={cx('block', method === 'split' && 'max-md:hidden')}>
-                <span className="mb-1 block text-sm font-medium text-slate-700 max-md:sr-only">Card last 4 digits or reference (optional)</span>
-                <Input value={cardRef} maxLength={30} onChange={(e) => setCardRef(e.target.value)} placeholder="Card last 4 digits / ref (optional)" />
+                <span className="mb-1 block text-sm font-medium text-slate-700 max-md:sr-only">{method === 'qr' ? 'QR payment reference (optional)' : 'Card last 4 digits or reference (optional)'}</span>
+                <Input value={cardRef} maxLength={30} onChange={(e) => setCardRef(e.target.value)} placeholder={method === 'qr' ? 'QR payment ref (optional)' : 'Card last 4 digits / ref (optional)'} />
                 <span className={cx('mt-1 block text-xs text-slate-500', method === 'split' && 'max-md:hidden')}>
-                  Charge {formatRs(method === 'split' ? cardN : total)} on the bank card machine first, then complete the sale here.
+                  {method === 'qr'
+                    ? <>Customer scans your QR and pays {formatRs(total)}. Check that the money has arrived, then complete the sale here.</>
+                    : <>Charge {formatRs(method === 'split' ? cardN : total)} on the bank card machine first, then complete the sale here.</>}
                 </span>
               </label>
             )}
             {problem && (received !== '' || (method === 'split' && card !== '')) && <p className="text-sm text-rose-600 md:text-base">{problem}</p>}
           </div>
 
-          {method !== 'card' ? (
+          {!cashless ? (
             <NumPad value={field === 'card' ? card : received} onChange={field === 'card' ? setCard : setReceived} />
           ) : (
             <div className="hidden rounded-2xl bg-slate-50 p-6 text-center text-slate-500 md:block">
-              <CreditCard className="mx-auto size-12 text-slate-400" aria-hidden />
-              <p className="mt-2">Card amount</p>
+              {method === 'qr' ? <QrCode className="mx-auto size-12 text-slate-400" aria-hidden /> : <CreditCard className="mx-auto size-12 text-slate-400" aria-hidden />}
+              <p className="mt-2">{PAYMENT_LABEL[method]} amount</p>
               <p className="text-3xl font-bold text-slate-800">{formatRs(total)}</p>
             </div>
           )}
@@ -293,7 +296,7 @@ function DoneView({ sale, onNext, print, onPrint }: { sale: Sale; onNext: () => 
             </div>
           </div>
         )}
-        {sale.payment_method !== 'card' ? (
+        {!isCashless(sale.payment_method) ? (
           <div className="rounded-2xl bg-amber-50 px-4 py-3 text-center ring-1 ring-amber-200">
             <div className="text-sm font-semibold text-amber-900">Give change</div>
             <div className="text-5xl font-extrabold tracking-tight tabular-nums">{formatRs(sale.change_due)}</div>
@@ -305,7 +308,7 @@ function DoneView({ sale, onNext, print, onPrint }: { sale: Sale; onNext: () => 
           </div>
         ) : (
           <div className="rounded-2xl bg-emerald-50 px-4 py-3 text-center ring-1 ring-emerald-200">
-            <div className="text-sm font-semibold text-emerald-900">Paid by card</div>
+            <div className="text-sm font-semibold text-emerald-900">{sale.payment_method === 'qr' ? 'Paid by QR' : 'Paid by card'}</div>
             <div className="text-5xl font-extrabold tracking-tight tabular-nums">{formatRs(sale.total)}</div>
             <div className="mt-1 text-sm font-medium text-emerald-900/80">No change to give</div>
           </div>
