@@ -1,26 +1,29 @@
 -- =====================================================================
--- Event POS — 019: option to sell products that are out of stock
+-- Event POS — 019: option per product to sell it when out of stock
 --
--- settings.allow_oversell (admin, Settings page; off by default).
---   on  = a sale is accepted even if stock is short; stock goes below 0
---         and shows how many units were sold without recorded stock.
---   off = same as before: the sale is refused.
+-- products.allow_oversell (admin, Edit product; off by default).
+--   on  = this product is sold even if stock is short; its stock goes
+--         below 0 and shows how many were sold without recorded stock.
+--   off = the sale is refused.
+-- A bundle needs every short product in it to be allowed.
 -- After the closing stock count, short sales are refused either way.
+-- Safe to run again (also if an earlier version of this file was run).
 -- =====================================================================
 
-alter table public.settings add column if not exists allow_oversell boolean not null default false;
-grant update (allow_oversell) on public.settings to authenticated;  -- RLS: admins only
+alter table public.products add column if not exists allow_oversell boolean not null default false;
+grant insert (allow_oversell), update (allow_oversell) on public.products to authenticated;  -- RLS: admins only
 
 -- stock may now be negative; adjust_stock and import_products still never take it below 0
 alter table public.products drop constraint if exists products_stock_qty_check;
 
--- tills pick up the switch straight away
+-- an earlier version of this file had one switch for all products
 do $$
 begin
-  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'settings') then
-    alter publication supabase_realtime add table public.settings;
+  if exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'settings') then
+    alter publication supabase_realtime drop table public.settings;
   end if;
 end $$;
+alter table public.settings drop column if exists allow_oversell;
 
 -- ---------- process_sale: + allow_oversell ----------
 create or replace function public.process_sale(p jsonb, p_cashier uuid, p_created_at timestamptz default now(), p_enforce_permission boolean default true)
@@ -44,7 +47,7 @@ declare
   -- bundles
   v_b public.bundles; v_bid uuid; v_bqty int; v_bprice bigint; v_list bigint; v_n int; v_btotal bigint;
   v_line_id uuid; v_left bigint; v_i int; v_g bigint; v_lt bigint;
-  v_oversell boolean;
+  v_counted boolean;
 begin
   begin
     v_id := (p ->> 'id')::uuid;
@@ -136,17 +139,15 @@ begin
     from (select (x ->> 'product_id')::uuid as pid, sum((x ->> 'qty')::int)::int as qty
             from jsonb_array_elements(v_items) x group by 1) t;
 
-  -- selling without stock: only when the admin allows it, and never after the closing stock count
-  select s.allow_oversell and not exists (select 1 from public.stock_movements m where m.event_id = v_event and m.type = 'closing')
-    into v_oversell from public.settings s where s.id = 1;
-  v_oversell := coalesce(v_oversell, false);
+  -- products marked allow_oversell may go below 0, but never after the closing stock count
+  v_counted := exists (select 1 from public.stock_movements m where m.event_id = v_event and m.type = 'closing');
 
   perform 1 from public.products where id in (select product_id from jsonb_to_recordset(v_req) as t(product_id uuid, qty int)) order by id for update;
-  for r in select q.product_id, q.qty, pr.id as found, pr.name, pr.stock_qty, pr.active, pr.event_id
+  for r in select q.product_id, q.qty, pr.id as found, pr.name, pr.stock_qty, pr.active, pr.event_id, pr.allow_oversell
              from jsonb_to_recordset(v_req) as q(product_id uuid, qty int) left join public.products pr on pr.id = q.product_id loop
     if r.found is null or r.event_id <> v_event then raise exception 'PRODUCT_NOT_FOUND: a product in the cart is not part of this event'; end if;
     if not r.active and not v_offline then raise exception 'PRODUCT_INACTIVE: "%" is no longer for sale', r.name; end if;
-    if r.stock_qty < r.qty and not v_oversell then
+    if r.stock_qty < r.qty and (v_counted or not r.allow_oversell) then
       v_short := v_short || jsonb_build_object('product_id', r.product_id, 'name', r.name, 'requested', r.qty, 'available', greatest(r.stock_qty, 0));
     end if;
   end loop;

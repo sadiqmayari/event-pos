@@ -23,7 +23,6 @@ import { getLastSale } from './submitSale'
 import { MyCashDue } from '../collect/MyCashDue'
 import { canUseCamera, DockedScanner, type ScanFeedback } from '../../components/CameraScanner'
 import { useTopSellers } from './useTopSellers'
-import { useAllowOversell } from '../settings/useSettings'
 
 const SCAN_MODE_KEY = 'event-pos-scan-mode'
 
@@ -40,7 +39,6 @@ export function SalesPage() {
   }, [serverProducts, outbox])
   const { lines, billDiscount, add, addBundle, setQty, remove, setPrice } = useCart()
   const { bundles } = useBundles()
-  const oversell = useAllowOversell()
   const [search, setSearch] = useState('')
   // Camera scan mode stays on (per device) until switched off, so phones don't reopen the camera for every customer.
   const [scanMode, setScanModeState] = useState(() => canUseCamera && localStorage.getItem(SCAN_MODE_KEY) === '1')
@@ -71,31 +69,26 @@ export function SalesPage() {
   const usage = useMemo(() => cartProductUsage(lines), [lines])
   const bundlesById = useMemo(() => new Map(bundles.map((b) => [b.id, b])), [bundles])
 
-  // units in stock for each cart line, after everything else in the cart
-  const inStock = useMemo(() => {
-    const m = new Map<string, number>()
+  // For each cart line, after everything else in the cart: units in stock, and the most it may have
+  // (no limit for products allowed to sell without stock).
+  const { inStock, maxQty } = useMemo(() => {
+    const inStock = new Map<string, number>(), maxQty = new Map<string, number>()
     for (const l of lines) {
       if (l.bundle) {
         const b = bundlesById.get(l.product_id)
         const without = new Map(usage)
         for (const c of l.bundle.components) without.set(c.product_id, (without.get(c.product_id) ?? 0) - c.qty * l.qty)
-        m.set(l.product_id, b && b.active ? bundleAvailable(b, productsById, without) : 0)
+        inStock.set(l.product_id, b && b.active ? bundleAvailable(b, productsById, without) : 0)
+        maxQty.set(l.product_id, b && b.active ? bundleAvailable(b, productsById, without, true) : 0)
       } else {
         const p = productsById.get(l.product_id)
-        m.set(l.product_id, p && p.active ? p.stock_qty - ((usage.get(p.id) ?? 0) - l.qty) : 0)
+        const left = p && p.active ? p.stock_qty - ((usage.get(p.id) ?? 0) - l.qty) : 0
+        inStock.set(l.product_id, left)
+        maxQty.set(l.product_id, p && p.active && p.allow_oversell ? Infinity : left)
       }
     }
-    return m
+    return { inStock, maxQty }
   }, [lines, usage, bundlesById, productsById])
-  // the most each cart line may have: its stock, or no limit when selling without stock is allowed
-  const maxQty = useMemo(() => {
-    if (!oversell) return inStock
-    return new Map(lines.map((l) => {
-      const b = l.bundle ? bundlesById.get(l.product_id) : undefined
-      const ok = l.bundle ? Boolean(b?.active) && bundleAvailable(b!, productsById, usage, true) > 0 : Boolean(productsById.get(l.product_id)?.active)
-      return [l.product_id, ok ? Infinity : 0]
-    }))
-  }, [oversell, inStock, lines, usage, bundlesById, productsById])
 
   const BUNDLES = '\u0000bundles'
   const bundleTiles: BundleTile[] = useMemo(() => {
@@ -107,11 +100,11 @@ export function SalesPage() {
         bundle: b,
         list: bundleListPrice(b, productsById),
         available: bundleAvailable(b, productsById, usage),
-        canSell: bundleAvailable(b, productsById, usage, oversell) > 0,
+        canSell: bundleAvailable(b, productsById, usage, true) > 0,
         inCart: lines.find((l) => l.product_id === b.id)?.qty ?? 0,
         contents: b.bundle_items.map((i) => `${i.qty}× ${productsById.get(i.product_id)?.name ?? '?'}`).join(', '),
       }))
-  }, [bundles, search, category, productsById, usage, lines, BUNDLES, oversell])
+  }, [bundles, search, category, productsById, usage, lines, BUNDLES])
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -138,7 +131,7 @@ export function SalesPage() {
       const p = productsById.get(i.product_id)
       return { product_id: i.product_id, name: p?.name ?? '?', qty: i.qty, unit_price: p?.price ?? 0 }
     })
-    const r = addBundle(b, { components }, bundleAvailable(b, productsById, usage, oversell))
+    const r = addBundle(b, { components }, bundleAvailable(b, productsById, usage, true))
     if (r === 'out') toast(`${b.name}: not enough stock`, 'error')
     else if (r === 'max') toast(`No more ${b.name} — stock is used up`, 'error')
     return r
@@ -147,7 +140,7 @@ export function SalesPage() {
   function addProduct(p: Product) {
     // stock already taken by bundles in the cart counts too
     const taken = (usage.get(p.id) ?? 0) - (lines.find((l) => l.product_id === p.id)?.qty ?? 0)
-    const r = add(p, oversell ? Infinity : p.stock_qty - taken)
+    const r = add(p, p.allow_oversell ? Infinity : p.stock_qty - taken)
     if (r === 'out') toast(`${p.name} is out of stock`, 'error')
     else if (r === 'max') toast(`Only ${p.stock_qty} ${p.name} in stock`, 'error')
     return r
@@ -272,9 +265,9 @@ export function SalesPage() {
             </div>
           ) : products.length === 0 ? <div className="p-6"><EmptyState title="No products yet">Add products on the Stock page.</EmptyState></div>
             : <>
-              {!search && !category && <QuickPicks products={quickPicks} inCart={usage} oversell={oversell} onAdd={addProduct} />}
+              {!search && !category && <QuickPicks products={quickPicks} inCart={usage} onAdd={addProduct} />}
               <BundleTiles tiles={bundleTiles} onAdd={addBundle_} />
-              <ProductGrid products={visible} inCart={usage} oversell={oversell} onAdd={addProduct} />
+              <ProductGrid products={visible} inCart={usage} onAdd={addProduct} />
             </>}
         </div>
       </section>

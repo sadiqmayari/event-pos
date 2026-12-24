@@ -27,6 +27,7 @@ export function ProductFormDialog({ open, product, categories, onClose }: Props)
   const [threshold, setThreshold] = useState('5')
   const [initialStock, setInitialStock] = useState('0')
   const [active, setActive] = useState(true)
+  const [oversell, setOversell] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -40,6 +41,7 @@ export function ProductFormDialog({ open, product, categories, onClose }: Props)
     setThreshold(String(product?.low_stock_threshold ?? 5))
     setInitialStock('0')
     setActive(product?.active ?? true)
+    setOversell(product?.allow_oversell ?? false)
     setError(null)
     setConfirmDelete(false)
   }, [open, product])
@@ -61,6 +63,8 @@ export function ProductFormDialog({ open, product, categories, onClose }: Props)
       price: priceN,
       low_stock_threshold: thrN,
       active,
+      // sent only when changed, so other edits still save before migration 019 is run
+      ...(oversell !== (product?.allow_oversell ?? false) ? { allow_oversell: oversell } : {}),
     }
     setBusy(true)
     setError(null)
@@ -162,6 +166,13 @@ export function ProductFormDialog({ open, product, categories, onClose }: Props)
         <label className="flex items-center gap-3 self-end pb-3">
           <input type="checkbox" className="size-6 accent-teal-700" checked={active} onChange={(e) => setActive(e.target.checked)} />
           <span className="font-medium">Active (shown on sales screen)</span>
+        </label>
+        <label className="flex items-center gap-3 rounded-xl border border-line p-3 sm:col-span-2">
+          <input type="checkbox" className="size-6 shrink-0 accent-teal-700" checked={oversell} onChange={(e) => setOversell(e.target.checked)} />
+          <span>
+            <span className="block font-medium">Sell even if out of stock</span>
+            <span className="block text-sm text-muted">Only this product. Its stock goes below 0 (for example −3), so you can see how many were sold without stock.</span>
+          </span>
         </label>
       </form>
     </Modal>

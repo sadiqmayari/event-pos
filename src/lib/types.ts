@@ -36,6 +36,8 @@ export interface Product {
   stock_qty: number
   low_stock_threshold: number
   active: boolean
+  /** may be sold with no stock left (migration 019; missing in older cached lists) */
+  allow_oversell?: boolean
   created_at: string
   updated_at: string
 }
@@ -65,8 +67,6 @@ export interface Settings {
   receipt_footer: string
   opening_float: number
   logo_data_url: string | null
-  /** sell products even when stock is 0 (migration 019) */
-  allow_oversell: boolean
   updated_at: string
 }
 

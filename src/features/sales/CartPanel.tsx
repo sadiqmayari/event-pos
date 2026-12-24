@@ -9,7 +9,7 @@ import { ProductMark } from './ProductGrid'
 
 export function CartPanel({ totals, maxQty, inStock, onEditLine, onBillDiscount, onCharge, onClose, categoryOf }: {
   totals: Totals
-  /** most each line may have (its stock, or no limit when selling without stock is allowed) */
+  /** most each line may have (its stock, or no limit for products allowed to sell without stock) */
   maxQty: Map<string, number>
   /** units in stock for each line, minus what the rest of the cart uses */
   inStock: Map<string, number>

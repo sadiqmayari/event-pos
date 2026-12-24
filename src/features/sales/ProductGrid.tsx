@@ -37,11 +37,9 @@ export function StockPill({ left, level, oversell }: { left: number; level: 'out
   )
 }
 
-export function ProductGrid({ products, inCart, oversell, onAdd }: {
+export function ProductGrid({ products, inCart, onAdd }: {
   products: Product[]
   inCart: Map<string, number>
-  /** tiles stay tappable with no stock left */
-  oversell: boolean
   onAdd: (p: Product) => void
 }) {
   if (!products.length) {
@@ -53,7 +51,7 @@ export function ProductGrid({ products, inCart, oversell, onAdd }: {
         const qty = inCart.get(p.id) ?? 0
         const level = stockLevel(p)
         const left = p.stock_qty - qty
-        const disabled = !oversell && left <= 0
+        const disabled = !p.allow_oversell && left <= 0
         return (
           <button key={p.id} type="button" onClick={() => onAdd(p)} disabled={disabled}
             className={cx(
@@ -68,7 +66,7 @@ export function ProductGrid({ products, inCart, oversell, onAdd }: {
             <span className="line-clamp-2 text-[15px] leading-snug font-semibold text-ink">{p.name}</span>
             <span className="mt-auto flex items-center justify-between gap-1">
               <span className="text-[17px] font-extrabold tracking-tight tabular-nums">{formatRs(p.price)}</span>
-              <StockPill left={p.stock_qty} level={level} oversell={oversell} />
+              <StockPill left={p.stock_qty} level={level} oversell={Boolean(p.allow_oversell)} />
             </span>
           </button>
         )
@@ -78,11 +76,9 @@ export function ProductGrid({ products, inCart, oversell, onAdd }: {
 }
 
 /** One-tap row of the event's best sellers, pinned above the grid. */
-export function QuickPicks({ products, inCart, oversell, onAdd }: {
+export function QuickPicks({ products, inCart, onAdd }: {
   products: Product[]
   inCart: Map<string, number>
-  /** tiles stay tappable with no stock left */
-  oversell: boolean
   onAdd: (p: Product) => void
 }) {
   if (!products.length) return null
@@ -92,7 +88,7 @@ export function QuickPicks({ products, inCart, oversell, onAdd }: {
       <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 pb-1 sm:-mx-4 sm:px-4">
         {products.map((p) => {
           const qty = inCart.get(p.id) ?? 0
-          const disabled = !oversell && p.stock_qty - qty <= 0
+          const disabled = !p.allow_oversell && p.stock_qty - qty <= 0
           return (
             <button key={p.id} type="button" onClick={() => onAdd(p)} disabled={disabled}
               className={cx('flex h-16 w-44 shrink-0 items-center gap-2.5 rounded-2xl border-2 bg-white px-2.5 text-left shadow-card transition-transform duration-100 active:scale-[0.96]',

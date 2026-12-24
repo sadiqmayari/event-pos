@@ -135,8 +135,9 @@ export function ProductsPage() {
                   </div>
                   <div className="text-right font-extrabold tabular-nums">{formatRs(p.price)}</div>
                 </div>
-                <div className="mt-2 flex items-center gap-2">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                   <StockBadge product={p} />
+                  {p.allow_oversell && <Badge tone="blue">No-stock sale on</Badge>}
                   {isAdmin && <>
                     <Button size="sm" variant="secondary" className="ml-auto" onClick={() => setAdjusting(p)}>Adjust stock</Button>
                     <Button size="sm" variant="ghost" onClick={() => { setEditing(p); setFormOpen(true) }}>Edit</Button>
@@ -165,7 +166,7 @@ export function ProductsPage() {
                     </td>
                     <td className="px-4 py-2 text-slate-600">{p.category}</td>
                     <td className="px-4 py-2 text-right font-semibold tabular-nums">{formatRs(p.price)}</td>
-                    <td className="px-4 py-2"><StockBadge product={p} /></td>
+                    <td className="px-4 py-2"><span className="flex flex-wrap gap-1.5"><StockBadge product={p} />{p.allow_oversell && <Badge tone="blue">No-stock sale on</Badge>}</span></td>
                     {isAdmin && (
                       <td className="px-4 py-2 text-right whitespace-nowrap">
                         <Button size="sm" variant="secondary" onClick={() => setAdjusting(p)}>Adjust stock</Button>{' '}

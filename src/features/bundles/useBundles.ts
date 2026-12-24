@@ -49,13 +49,13 @@ export function bundleListPrice(b: Bundle, byId: Map<string, Product>): number {
   return b.bundle_items.reduce((t, i) => t + (byId.get(i.product_id)?.price ?? 0) * i.qty, 0)
 }
 
-/** How many of this bundle can still be sold, given stock and what the cart already uses (no limit with oversell). */
+/** How many of this bundle can still be sold, given stock and what the cart already uses (oversell: items allowed to sell without stock have no limit). */
 export function bundleAvailable(b: Bundle, byId: Map<string, Product>, used: Map<string, number>, oversell = false): number {
   if (!b.bundle_items.length) return 0
   return Math.max(0, Math.min(...b.bundle_items.map((i) => {
     const p = byId.get(i.product_id)
     if (!p || !p.active) return 0
-    if (oversell) return Infinity
+    if (oversell && p.allow_oversell) return Infinity
     return Math.floor((p.stock_qty - (used.get(i.product_id) ?? 0)) / i.qty)
   })))
 }
