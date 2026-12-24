@@ -18,6 +18,8 @@ export interface EventRow {
   days: number
   status: 'open' | 'closed'
   opening_float: number
+  /** cash counts as collected when its invoice is marked received (migration 024); false = older events with lump sums */
+  cash_by_invoice?: boolean
   last_invoice_no: number
   opened_at: string
   opened_by_name: string | null

@@ -3,6 +3,7 @@ import { setup, as, expectErr, check, summary, ADMIN, CASHIER, CASHIER2 } from '
 const db = await setup()
 const one = async (uid, sql, p) => (await as(db, uid, sql, p)).rows
 const TZ = 'Asia/Karachi'
+await db.query(`update public.events set cash_by_invoice = false`) // the older lump-sum way, still used to show closed events
 const id = async (sku) => (await db.query(`select id from public.products where sku = $1`, [sku])).rows[0].id
 const kurta = await id('APP-001') // 2450
 const mug = await id('HOM-003')   // 550

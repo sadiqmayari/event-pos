@@ -41,6 +41,7 @@ A point-of-sale PWA for a 4-day sales event. React + Vite + TypeScript + Tailwin
    21. `supabase/migrations/021_qr_plus_cash.sql`
    22. `supabase/migrations/022_change_payment.sql`
    23. `supabase/migrations/023_returns.sql`
+   24. `supabase/migrations/024_cash_by_invoice.sql`
    9. *(optional, sample data)* `supabase/seed.sql` adds 40 sample products.
    10. *(optional, after creating a staff user)* `supabase/fake_sales.sql` creates 50 fake sales over the last 4 days through the real sale logic. Run `supabase/reset_test_data.sql` **before the event** to delete all test sales, put the sold stock back, and restart invoice numbers at 1.
 4. **Create your own login (first admin only):** open **Authentication → Users → Add user → Create new user**, enter an email and password, and tick *Auto confirm user*. Each new user gets a `profiles` row automatically, with the role **cashier**. Everyone after you is added from the app (step 6).
@@ -168,11 +169,11 @@ Phones and tablets without a printer can send their receipts to a laptop that ha
 
 **Reports (admin):** set the **event first day** and **number of days** in Settings first.
 - A table with one row per event day: invoices, items, gross, discounts, net sales, cash, card, QR and voids, plus a total row. Tap a day for its details and **top products** (or choose *Whole event*).
-- **End-of-day cash count:** *expected in drawer* = opening cash (from Settings) + cash taken that day (cash sales net of change, plus the cash part of split payments). Enter the counted cash to see the difference (over/short) and save it. Saved counts are listed.
+- **End-of-day cash count:** *expected in drawer* = opening cash + cash **received from cashiers** that day (invoices marked received on *Collect cash*) − cash refunds − floats out. Cash still with cashiers is shown underneath but not counted; it counts on the day it is received. Enter the counted cash to see the difference (over/short) and save it. Saved counts are listed below the form.
 - **Sales by item:** every product with quantity sold, revenue, share of revenue and stock left, for any single day or the whole event. Search, sort by any column, tick *Include items not sold* to list products with no sales, and **Export CSV**.
-- **Cash by cashier:** one row per cashier for the chosen day: invoices, sales, card, QR, cash taken, float given, cash collected, and **still to collect** (float + cash sales − collected).
-  - **Give float:** records change money handed to a cashier. It's added to what they owe.
-  - **Collect cash:** shows what the cashier should hand over. Enter what you counted to see *exact / short / over*, then save. Collect as many times a day as you like; every collection keeps its expected amount and difference. **Show cash log** lists all floats and collections. Export CSV is available.
+- **Cash by cashier:** one row per cashier for the chosen day. *Collected* = that day's cash invoices marked received on *Collect cash*. *Still to collect* = cash not marked yet + float not given back.
+  - **Give float / Float back:** records change money handed to a cashier and given back. Until it is back, it's part of what they owe and is taken off *expected in drawer*.
+  - **Collect cash ›** opens the Collect cash screen, the only place where sales cash is collected. Events closed before this change keep their old lump-sum figures.
   - Card and QR sales go to the bank account, so they're never collected from the cashier.
   - Every cashier sees **My sales today** at the top of History, with their *cash to hand over*. They see only their own figures.
 - Offline sales count on the day they were actually made (the device's time), even if they sync later.
@@ -196,7 +197,7 @@ Cashiers take cash at the sale and hand it in at the main table. Whoever runs th
 - Tap chips (or *Select all*, or type the invoice number), then **Mark cash received**. *Received today* lists what came in, by whom, with **Undo** (a reason is required). Invoices voided after their cash was received are flagged there.
 - **✎ on a chip** lets the desk add, change or remove item or bill discounts on that invoice while it is still waiting. The desk gives a plain **Rs off** or **% off** discount (note optional), saved as *Desk discount*. The admin's reasons such as PR and FOC appear here only for admins, and the database refuses them from anyone else. Items, quantities and prices can't change. The cashier then hands in the lower amount. *Save & reprint* prints a receipt marked **CORRECTED**, and *Save & mark cash received* does both in one tap. Every change is audited and keeps the original total.
 - Cashiers see a blinking **"Cash to hand in"** banner on the Sell screen, and a *Cash pending* / *Handed in* chip on each invoice in their history.
-- This is separate from the lump-sum *Reports → Cash by cashier*, which stays as it was. A desk discount lowers the cash expected there too.
+- These marks feed *Reports → Cash by cashier*, the end-of-day cash count and the event closing check.
 
 ## 8. Offline & PWA (Stage 5)
 

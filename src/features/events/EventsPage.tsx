@@ -137,7 +137,7 @@ function CloseEventDialog({ event, onClose }: { event: EventRow; onClose: () => 
             <li className="rounded-xl bg-slate-50 px-4 py-2">{num(c.invoices)} invoices · {formatRs(num(c.total))} sales</li>
             <li className={`rounded-xl px-4 py-2 ${c.cash_outstanding.length ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-800'}`}>
               {c.cash_outstanding.length
-                ? <>Cash still to collect: {c.cash_outstanding.map((x) => `${x.cashier} ${formatRs(num(x.outstanding))}`).join(' · ')} (Reports → Cash by cashier)</>
+                ? <>Cash still to collect: {c.cash_outstanding.map((x) => `${x.cashier} ${formatRs(num(x.outstanding))}`).join(' · ')} ({event.cash_by_invoice ? 'mark it on the Collect cash screen; floats in Reports → Cash by cashier' : 'Reports → Cash by cashier'})</>
                 : 'All cash collected from cashiers ✓'}
             </li>
             <li className={`rounded-xl px-4 py-2 ${num(c.print_jobs_pending) ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-800'}`}>

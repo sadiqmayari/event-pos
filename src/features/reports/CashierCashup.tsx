@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
 import { Badge, Button, cx, ErrorBox, Field, Input, Modal, Select, Spinner } from '../../components/ui'
@@ -15,8 +16,9 @@ export interface CashierRow {
   cashier_id: string; cashier_name: string; invoices: number; items: number; total: number; cash: number; card: number; qr: number
   voided_invoices: number; floats: number; collected: number; outstanding: number; last_collection_at: string | null
 }
+type EntryType = 'float' | 'collection' | 'float_return'
 interface Entry {
-  id: number; cashier_id: string; cashier_name: string; type: 'float' | 'collection'; amount: number
+  id: number; cashier_id: string; cashier_name: string; type: EntryType; amount: number
   expected: number | null; difference: number | null; notes: string | null; recorded_by_name: string | null; created_at: string
 }
 
@@ -37,11 +39,11 @@ export function useCashierSummary(day: string, eventId: string | null) {
 }
 
 /** Admin: cash by cashier for a day — give floats, collect cash, see over/short. */
-export function CashierCashup({ days, eventId, readOnly }: { days: string[]; eventId: string | null; readOnly: boolean }) {
+export function CashierCashup({ days, eventId, readOnly, byInvoice }: { days: string[]; eventId: string | null; readOnly: boolean; byInvoice: boolean }) {
   const today = localDateKey()
   const [day, setDay] = useState(days.includes(today) ? today : days[days.length - 1])
   const summary = useCashierSummary(day, eventId)
-  const [action, setAction] = useState<{ row: CashierRow; type: 'float' | 'collection' } | null>(null)
+  const [action, setAction] = useState<{ row: CashierRow; type: EntryType } | null>(null)
   const [showLog, setShowLog] = useState(false)
   const entries = useQuery({
     queryKey: ['sales', 'cashier-entries', eventId, day],
@@ -77,16 +79,18 @@ export function CashierCashup({ days, eventId, readOnly }: { days: string[]; eve
         <Button variant="secondary" size="sm" onClick={exportCsv} disabled={!rows.length}>Export CSV</Button>
       </div>
       <p className="text-sm text-slate-600">
-        Each cashier owes: <b>float given + cash taken in sales − cash already collected</b>. Collect as often as you like;
-        each collection records whether the cashier was over or short at that moment.
+        {byInvoice
+          ? <><b>Collected</b> is what was marked as received on the Collect cash screen. <b>Still to collect</b> is the cash not marked yet, plus any float not given back.</>
+          : <>Each cashier owes: <b>float given + cash taken in sales − cash already collected</b>. Collect as often as you like;
+            each collection records whether the cashier was over or short at that moment.</>}
       </p>
       {summary.error && <ErrorBox>{errorMessage(summary.error)}</ErrorBox>}
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[860px] text-right text-sm">
+        <table className="w-full min-w-[900px] text-right text-sm whitespace-nowrap [&_td]:px-2 [&_th]:px-2">
           <thead className="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
             <tr>
               <th className="px-3 py-2 text-left">Cashier</th><th className="px-3 py-2">Invoices</th><th className="px-3 py-2">Sales</th>
-              <th className="px-3 py-2">Card</th><th className="px-3 py-2">QR</th><th className="px-3 py-2">Cash sales</th><th className="px-3 py-2">Float given</th>
+              <th className="px-3 py-2">Card</th><th className="px-3 py-2">QR</th><th className="px-3 py-2">Cash sales</th><th className="px-3 py-2">{byInvoice ? 'Float' : 'Float given'}</th>
               <th className="px-3 py-2">Collected</th><th className="px-3 py-2">Still to collect</th><th className="px-3 py-2" />
             </tr>
           </thead>
@@ -108,9 +112,12 @@ export function CashierCashup({ days, eventId, readOnly }: { days: string[]; eve
                 <td className={cx('px-3 py-2 text-base font-bold', r.outstanding > 0 ? 'text-amber-700' : r.outstanding < 0 ? 'text-sky-700' : 'text-emerald-700')}>
                   {formatRs(r.outstanding)}
                 </td>
-                <td className="px-3 py-2 whitespace-nowrap">
+                <td className="bg-white px-3 py-2 md:sticky md:right-0">
                   <Button size="sm" variant="ghost" disabled={readOnly} onClick={() => setAction({ row: r, type: 'float' })}>Give float</Button>
-                  <Button size="sm" disabled={readOnly} onClick={() => setAction({ row: r, type: 'collection' })}>Collect cash</Button>
+                  {byInvoice ? <>
+                    {r.floats > 0 && <Button size="sm" variant="secondary" disabled={readOnly} onClick={() => setAction({ row: r, type: 'float_return' })}>Float back</Button>}
+                    {!readOnly && r.cash > r.collected && <Link to="/collect" className="ml-2 inline-flex h-10 items-center rounded-xl bg-teal-700 px-3 text-sm font-semibold text-white hover:bg-teal-800">Collect cash ›</Link>}
+                  </> : <Button size="sm" disabled={readOnly} onClick={() => setAction({ row: r, type: 'collection' })}>Collect cash</Button>}
                 </td>
               </tr>
             ))}
@@ -134,7 +141,7 @@ export function CashierCashup({ days, eventId, readOnly }: { days: string[]; eve
       </p>
 
       <button type="button" className="text-sm font-semibold text-teal-700" onClick={() => setShowLog((x) => !x)}>
-        {showLog ? '▲ Hide' : '▼ Show'} cash log for {formatDayKey(day)} ({entries.data?.length ?? 0})
+        {showLog ? '▲ Hide' : '▼ Show'} {byInvoice ? 'float log' : 'cash log'} for {formatDayKey(day)} ({entries.data?.length ?? 0})
       </button>
       {showLog && (
         <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm">
@@ -142,7 +149,7 @@ export function CashierCashup({ days, eventId, readOnly }: { days: string[]; eve
             <li key={e.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
               <span className="text-slate-500">{formatTime(e.created_at)}</span>
               <b>{e.cashier_name}</b>
-              {e.type === 'float' ? <Badge tone="blue">float given</Badge> : <Badge tone="teal">collected</Badge>}
+              {e.type === 'float' ? <Badge tone="blue">float given</Badge> : e.type === 'float_return' ? <Badge tone="green">float back</Badge> : <Badge tone="teal">collected</Badge>}
               <span className="font-semibold tabular-nums">{formatRs(e.amount)}</span>
               {e.type === 'collection' && e.expected != null && (
                 <span className="text-slate-600">
@@ -165,7 +172,7 @@ export function CashierCashup({ days, eventId, readOnly }: { days: string[]; eve
   )
 }
 
-function CashDialog({ day, row, type, onClose }: { day: string; row: CashierRow; type: 'float' | 'collection'; onClose: () => void }) {
+function CashDialog({ day, row, type, onClose }: { day: string; row: CashierRow; type: EntryType; onClose: () => void }) {
   const toast = useToast()
   const qc = useQueryClient()
   const [amount, setAmount] = useState(type === 'collection' && row.outstanding > 0 ? '' : '')
@@ -183,16 +190,16 @@ function CashDialog({ day, row, type, onClose }: { day: string; row: CashierRow;
     })
     setBusy(false)
     if (error) return setError(errorMessage(error))
-    toast(type === 'float' ? `Float of ${formatRs(n)} given to ${row.cashier_name}` : `Collected ${formatRs(n)} from ${row.cashier_name}`)
+    toast(type === 'float' ? `Float of ${formatRs(n)} given to ${row.cashier_name}` : type === 'float_return' ? `${row.cashier_name} gave back ${formatRs(n)} float` : `Collected ${formatRs(n)} from ${row.cashier_name}`)
     void qc.invalidateQueries({ queryKey: ['sales'] })
     onClose()
   }
 
   return (
-    <Modal open onClose={onClose} size="lg" title={type === 'float' ? `Give change float · ${row.cashier_name}` : `Collect cash · ${row.cashier_name}`}
+    <Modal open onClose={onClose} size="lg" title={type === 'float' ? `Give change float · ${row.cashier_name}` : type === 'float_return' ? `Float back · ${row.cashier_name}` : `Collect cash · ${row.cashier_name}`}
       footer={<>
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button busy={busy} disabled={n == null} onClick={() => void save()}>{type === 'float' ? 'Record float' : 'Record collection'}</Button>
+        <Button busy={busy} disabled={!n && !(n === 0 && type === 'collection')} onClick={() => void save()}>{type === 'float' ? 'Record float' : type === 'float_return' ? 'Record float back' : 'Record collection'}</Button>
       </>}>
       <div className="grid gap-6 md:grid-cols-[1fr_300px]">
         <div className="space-y-3">
@@ -204,11 +211,13 @@ function CashDialog({ day, row, type, onClose }: { day: string; row: CashierRow;
               <dt className="text-slate-600">− Already collected</dt><dd className="text-right tabular-nums">{formatRs(row.collected)}</dd>
               <dt className="font-bold">Should hand over</dt><dd className="text-right text-xl font-bold tabular-nums">{formatRs(row.outstanding)}</dd>
             </dl>
+          ) : type === 'float_return' ? (
+            <p className="text-slate-600">{row.cashier_name} has <b>{formatRs(row.floats)}</b> of float to give back. Sales cash is collected on the Collect cash screen, not here.</p>
           ) : (
             <p className="text-slate-600">Change money handed to {row.cashier_name} for their drawer. It is added to what they must hand back.</p>
           )}
           <div className="rounded-xl border-2 border-teal-600 bg-white px-4 py-3 text-right">
-            <div className="text-sm text-slate-500">{type === 'float' ? 'Float amount' : 'Cash counted from cashier'}</div>
+            <div className="text-sm text-slate-500">{type === 'float' ? 'Float amount' : type === 'float_return' ? 'Float given back' : 'Cash counted from cashier'}</div>
             <div className="text-3xl font-black tabular-nums">{n == null ? '—' : formatRs(n)}</div>
           </div>
           {type === 'collection' && (

@@ -41,6 +41,7 @@ check('top products: mug (3) then kurta (1, voided excluded)', top[0].name === '
 await expectErr('cashier cannot see reports', /NOT_AUTHORIZED/, () => as(db, CASHIER, `select * from public.daily_summary(current_date, current_date, 'UTC')`))
 
 console.log('cash count')
+await one(ADMIN, `select public.mark_cash_received(array(select id from public.sales where status = 'completed' and cash_amount > 0))`) // only cash handed in is counted (migration 024)
 const exp = (await one(ADMIN, `select public.expected_cash($1::date, $2) as e`, [todayStr, TZ]))[0].e
 check('expected cash = float 5000 + 1450', Number(exp.expected) === 6450 && Number(exp.cash_sales) === 1450, JSON.stringify(exp))
 const cc = (await one(ADMIN, `select * from public.record_cash_count($1::date, $2, 6400, 'short 50')`, [todayStr, TZ]))[0]
