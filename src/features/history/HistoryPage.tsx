@@ -1,12 +1,16 @@
 import { useMemo, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { Badge, Button, Card, cx, EmptyState, ErrorBox, Input, PageHeader, Select, Spinner } from '../../components/ui'
+import { Badge, Button, Card, cx, EmptyState, ErrorBox, Input, PageHeader, Segmented, Select, Spinner } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { formatRs } from '../../lib/money'
 import { formatDayKey, formatTime, formatDate, localDateKey, eventDayKeys } from '../../lib/time'
 import { PAYMENT_LABEL, type PaymentMethod } from '../../lib/types'
 import { useSalesList, useStaffList, type SalesFilter } from './useSales'
 import { SaleDetailDialog } from './SaleDetailDialog'
+import { CreateReturnDialog } from '../returns/CreateReturnDialog'
+import { ReturnDetailDialog } from '../returns/ReturnDetailDialog'
+import { ReturnsTable } from '../returns/ReturnsTable'
+import { useReturnsList } from '../returns/useReturns'
 import { MyShiftCard } from '../reports/CashierCashup'
 import { useAuth } from '../../auth/AuthProvider'
 import { useEventInView } from '../events/useEvents'
@@ -20,7 +24,11 @@ export function HistoryPage() {
   const [fRaw, setF] = useState<Omit<SalesFilter, 'eventId'>>({ day: localDateKey(), invoice: '', cashierId: '', method: '', status: '', limit: 100 })
   const f: SalesFilter = { ...fRaw, eventId: event?.id ?? null }
   const [open, setOpen] = useState<string | null>(null)
+  const [view, setView] = useState<'sales' | 'returns'>('sales')
+  const [openReturn, setOpenReturn] = useState<string | null>(null)
+  const [creating, setCreating] = useState<{ saleId: string | null } | null>(null)
   const { data, isLoading, isFetching, error } = useSalesList(f)
+  const returns = useReturnsList(f.eventId, null, null, view === 'returns')
   const set = (patch: Partial<Omit<SalesFilter, 'eventId'>>) => setF((x) => ({ ...x, limit: 100, ...patch }))
 
   const days = useMemo(() => {
@@ -40,6 +48,19 @@ export function HistoryPage() {
 
       {isCurrent && <MyShiftCard />}
 
+      {isAdmin && (
+        <div className="flex items-center justify-between gap-2">
+          <Segmented value={view} onChange={setView} options={[{ value: 'sales', label: 'Sales' }, { value: 'returns', label: 'Returns' }]} />
+          {isCurrent && <Button onClick={() => setCreating({ saleId: null })}>New return</Button>}
+        </div>
+      )}
+
+      {view === 'returns' ? (
+        returns.error ? <ErrorBox>{errorMessage(returns.error)}</ErrorBox>
+          : !returns.data ? <div className="grid place-items-center p-10 text-teal-700"><Spinner className="size-10" /></div>
+          : returns.data.length === 0 ? <EmptyState title="No returns yet">Tap New return and type the invoice number from the customer's receipt.</EmptyState>
+          : <ReturnsTable rows={returns.data} onOpen={setOpenReturn} />
+      ) : <>
       <Card className="grid grid-cols-2 gap-2 p-3 md:grid-cols-3 xl:grid-cols-6">
         <Input inputMode="numeric" placeholder="Invoice #" value={f.invoice} onChange={(e) => set({ invoice: e.target.value.replace(/\D/g, '') })} />
         <Select className="w-auto" value={f.day ?? ''} onChange={(e) => set({ day: e.target.value || null })} disabled={Boolean(f.invoice)}>
@@ -92,6 +113,7 @@ export function HistoryPage() {
                     <span className="flex items-center gap-2">
                       <span className="text-base font-extrabold">#{s.invoice_no}</span>
                       {s.status === 'voided' ? <Badge tone="red">Void</Badge> : <HandoverChip sale={s} />}
+                      {(s.returns_count ?? 0) > 0 && <Badge tone="amber">Returned {formatRs(s.returned_total ?? 0)}</Badge>}
                     </span>
                     <span className="mt-0.5 block truncate text-sm text-muted">
                       {f.day ? formatTime(s.created_at) : `${formatDate(s.created_at)} ${formatTime(s.created_at)}`} · {s.cashier_name} · {PAYMENT_LABEL[s.payment_method]}
@@ -117,7 +139,7 @@ export function HistoryPage() {
               <tbody>
                 {shown.map((s) => (
                   <tr key={s.id} onClick={() => setOpen(s.id)} className={cx('cursor-pointer border-t border-slate-100 hover:bg-slate-50', s.status === 'voided' && 'text-slate-400')}>
-                    <td className="px-4 py-3 font-bold">#{s.invoice_no}</td>
+                    <td className="px-4 py-3 font-bold">#{s.invoice_no}{(s.returns_count ?? 0) > 0 && <Badge tone="amber" className="ml-2">Returned {formatRs(s.returned_total ?? 0)}</Badge>}</td>
                     <td className="px-4 py-3">{f.day ? formatTime(s.created_at) : `${formatDate(s.created_at)} ${formatTime(s.created_at)}`}</td>
                     <td className="px-4 py-3">{s.cashier_name}</td>
                     <td className="px-4 py-3">{PAYMENT_LABEL[s.payment_method]}</td>
@@ -134,7 +156,10 @@ export function HistoryPage() {
       {data && shown.length < data.count && (
         <div className="text-center"><Button variant="secondary" onClick={() => setF((x) => ({ ...x, limit: x.limit + 100 }))}>Load more</Button></div>
       )}
-      <SaleDetailDialog saleId={open} onClose={() => setOpen(null)} />
+      </>}
+      <SaleDetailDialog saleId={open} onClose={() => setOpen(null)} onCreateReturn={(id) => setCreating({ saleId: id })} onOpenReturn={setOpenReturn} />
+      {creating && <CreateReturnDialog saleId={creating.saleId} onClose={() => setCreating(null)} onOpenReturn={(id) => { setCreating(null); setOpenReturn(id) }} />}
+      {openReturn && <ReturnDetailDialog returnId={openReturn} onClose={() => setOpenReturn(null)} onOpenSale={(id) => { setOpenReturn(null); setOpen(id) }} />}
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { downloadFullBackup, exportSaleItems, exportSales, exportStockMovements 
 import { CashierCashup } from './CashierCashup'
 import { ItemSalesReport } from './ItemSalesReport'
 import { ClosingStockReport } from './ClosingStockReport'
+import { ReturnsReport } from './ReturnsReport'
 import { DiscountsReport } from './DiscountsReport'
 import { useEventInView } from '../events/useEvents'
 import { EventPicker } from '../events/EventPicker'
@@ -17,6 +18,7 @@ import { EventPicker } from '../events/EventPicker'
 interface DayRow {
   day: string; invoices: number; items: number; gross: number; discounts: number; total: number
   cash: number; card: number; qr: number; voided_invoices: number; voided_total: number
+  returns: number; returned_total: number; refund_cash: number; refund_bank: number
 }
 interface TopRow { product_id: string; name: string; category: string; qty: number; revenue: number }
 interface CashCount { id: number; day: string; opening_float: number; expected_cash: number; counted_cash: number; difference: number; notes: string | null; counted_by_name: string | null; created_at: string }
@@ -39,7 +41,7 @@ export function ReportsPage() {
     queryFn: async () => {
       const { data, error } = await supabase.rpc('daily_summary', { p_from: from, p_to: to, p_tz: userTimeZone, p_event: eventId })
       if (error) throw error
-      return (data as Record<string, unknown>[]).map((r) => ({ qr: 0, ...num(r) })) as unknown as DayRow[]
+      return (data as Record<string, unknown>[]).map((r) => ({ qr: 0, returns: 0, returned_total: 0, refund_cash: 0, refund_bank: 0, ...num(r) })) as unknown as DayRow[]
     },
   })
   const top = useQuery({
@@ -57,7 +59,8 @@ export function ReportsPage() {
   const totals = rows.reduce((t, r) => ({
     invoices: t.invoices + r.invoices, items: t.items + r.items, gross: t.gross + r.gross, discounts: t.discounts + r.discounts,
     total: t.total + r.total, cash: t.cash + r.cash, card: t.card + r.card, qr: t.qr + r.qr, voided_invoices: t.voided_invoices + r.voided_invoices, voided_total: t.voided_total + r.voided_total,
-  }), { invoices: 0, items: 0, gross: 0, discounts: 0, total: 0, cash: 0, card: 0, qr: 0, voided_invoices: 0, voided_total: 0 })
+    returns: t.returns + r.returns, returned_total: t.returned_total + r.returned_total, refund_cash: t.refund_cash + r.refund_cash, refund_bank: t.refund_bank + r.refund_bank,
+  }), { invoices: 0, items: 0, gross: 0, discounts: 0, total: 0, cash: 0, card: 0, qr: 0, voided_invoices: 0, voided_total: 0, returns: 0, returned_total: 0, refund_cash: 0, refund_bank: 0 })
   const sel = selected === 'all' ? totals : rows.find((r) => r.day === selected)
 
   return (
@@ -86,7 +89,8 @@ export function ReportsPage() {
             className={cx('rounded-2xl border bg-white p-3 text-left shadow-card', key === 'all' && 'col-span-2',
               selected === key ? 'border-teal-500 ring-2 ring-teal-500/20' : 'border-line')}>
             <span className="block truncate text-xs font-semibold text-muted">{label}</span>
-            <span className="block text-lg font-extrabold tabular-nums">{formatRs(r.total)}</span>
+            <span className="block text-lg font-extrabold tabular-nums">{formatRs(r.total - r.returned_total)}</span>
+            {r.returns > 0 && <span className="block text-xs text-amber-800">Sales {formatRs(r.total)} − returns {formatRs(r.returned_total)}</span>}
             <span className="block text-xs text-muted tabular-nums">{r.invoices} inv · Cash {formatRs(r.cash)} · Card {formatRs(r.card)} · QR {formatRs(r.qr)}</span>
             {r.voided_invoices > 0 && <span className="block text-xs text-rose-700">{r.voided_invoices} void · {formatRs(r.voided_total)}</span>}
           </button>
@@ -95,11 +99,11 @@ export function ReportsPage() {
 
       {/* per-day table (tablet/desktop) */}
       <div className="hidden overflow-x-auto rounded-2xl border border-line bg-white shadow-card md:block">
-        <table className="w-full min-w-[940px] text-right">
+        <table className="w-full min-w-[1080px] text-right whitespace-nowrap [&_td]:px-3 [&_th]:px-3">
           <thead className="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
             <tr>
               <th className="px-4 py-3 text-left">Day</th><th className="px-4 py-3">Invoices</th><th className="px-4 py-3">Items</th>
-              <th className="px-4 py-3">Gross</th><th className="px-4 py-3">Discounts</th><th className="px-4 py-3">Net sales</th>
+              <th className="px-4 py-3">Gross</th><th className="px-4 py-3">Discounts</th><th className="px-4 py-3">Sales</th><th className="px-4 py-3">Returns</th><th className="px-4 py-3">Net sales</th>
               <th className="px-4 py-3">Cash</th><th className="px-4 py-3">Card</th><th className="px-4 py-3">QR</th><th className="px-4 py-3">Voids</th>
             </tr>
           </thead>
@@ -110,7 +114,8 @@ export function ReportsPage() {
                 <td className="px-4 py-3 text-left font-semibold">Day {i + 1} · {formatDayKey(r.day)}{r.day === today && ' (today)'}</td>
                 <td className="px-4 py-3">{r.invoices}</td><td className="px-4 py-3">{r.items}</td>
                 <td className="px-4 py-3">{formatRs(r.gross)}</td><td className="px-4 py-3">{formatRs(r.discounts)}</td>
-                <td className="px-4 py-3 font-bold">{formatRs(r.total)}</td>
+                <td className="px-4 py-3">{formatRs(r.total)}</td><td className="px-4 py-3 text-amber-800">{r.returns ? `${r.returns} · -${formatRs(r.returned_total)}` : '–'}</td>
+                <td className="px-4 py-3 font-bold">{formatRs(r.total - r.returned_total)}</td>
                 <td className="px-4 py-3">{formatRs(r.cash)}</td><td className="px-4 py-3">{formatRs(r.card)}</td><td className="px-4 py-3">{formatRs(r.qr)}</td>
                 <td className="px-4 py-3 text-rose-700">{r.voided_invoices ? `${r.voided_invoices} · ${formatRs(r.voided_total)}` : '–'}</td>
               </tr>
@@ -119,7 +124,8 @@ export function ReportsPage() {
               <td className="px-4 py-3 text-left">All {rows.length} days</td>
               <td className="px-4 py-3">{totals.invoices}</td><td className="px-4 py-3">{totals.items}</td>
               <td className="px-4 py-3">{formatRs(totals.gross)}</td><td className="px-4 py-3">{formatRs(totals.discounts)}</td>
-              <td className="px-4 py-3">{formatRs(totals.total)}</td>
+              <td className="px-4 py-3">{formatRs(totals.total)}</td><td className="px-4 py-3 text-amber-800">{totals.returns ? `${totals.returns} · -${formatRs(totals.returned_total)}` : '–'}</td>
+              <td className="px-4 py-3">{formatRs(totals.total - totals.returned_total)}</td>
               <td className="px-4 py-3">{formatRs(totals.cash)}</td><td className="px-4 py-3">{formatRs(totals.card)}</td><td className="px-4 py-3">{formatRs(totals.qr)}</td>
               <td className="px-4 py-3 text-rose-700">{totals.voided_invoices ? `${totals.voided_invoices} · ${formatRs(totals.voided_total)}` : '–'}</td>
             </tr>
@@ -139,10 +145,12 @@ export function ReportsPage() {
           </div>
           {sel && (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <Stat label="Net sales" value={formatRs(sel.total)} big />
+              <Stat label={sel.returns ? `Net sales = sales ${formatRs(sel.total)} − returns ${formatRs(sel.returned_total)}` : 'Net sales'} value={formatRs(sel.total - sel.returned_total)} big />
               <Stat label="Cash" value={formatRs(sel.cash)} />
               <Stat label="Card" value={formatRs(sel.card)} />
               <Stat label="QR" value={formatRs(sel.qr)} />
+              {sel.returns > 0 && <Stat label="Refunded in cash" value={formatRs(sel.refund_cash)} />}
+              {sel.returns > 0 && <Stat label="Refunded by bank" value={formatRs(sel.refund_bank)} />}
               <Stat label="Invoices" value={String(sel.invoices)} />
               <Stat label="Items sold" value={String(sel.items)} />
               <Stat label="Average sale" value={formatRs(sel.invoices ? Math.round(sel.total / sel.invoices) : 0)} />
@@ -168,6 +176,8 @@ export function ReportsPage() {
       </div>
 
       <ItemSalesReport key={`i-${eventId}`} days={days} eventId={eventId} />
+
+      <ReturnsReport key={`r-${eventId}`} days={days} eventId={eventId} />
 
       <DiscountsReport key={`d-${eventId}`} days={days} eventId={eventId} />
 
@@ -203,7 +213,7 @@ function CashReconciliation({ days, defaultDay, eventId, readOnly }: { days: str
     queryFn: async () => {
       const { data, error } = await supabase.rpc('expected_cash', { p_day: day, p_tz: userTimeZone, p_event: eventId })
       if (error) throw error
-      return num(data as Record<string, unknown>) as { opening_float: number; cash_sales: number; cash_invoices: number; expected: number }
+      return num(data as Record<string, unknown>) as { opening_float: number; cash_sales: number; cash_invoices: number; cash_refunds?: number; expected: number }
     },
   })
   const counts = useQuery({
@@ -242,6 +252,7 @@ function CashReconciliation({ days, defaultDay, eventId, readOnly }: { days: str
         <dl className="grid grid-cols-2 gap-y-1 rounded-xl bg-slate-50 p-3">
           <dt className="text-slate-600">Opening cash</dt><dd className="text-right tabular-nums">{formatRs(expected.data.opening_float)}</dd>
           <dt className="text-slate-600">+ Cash sales ({expected.data.cash_invoices} invoices)</dt><dd className="text-right tabular-nums">{formatRs(expected.data.cash_sales)}</dd>
+          {(expected.data.cash_refunds ?? 0) > 0 && <><dt className="text-slate-600">− Cash refunds</dt><dd className="text-right tabular-nums">{formatRs(expected.data.cash_refunds!)}</dd></>}
           <dt className="font-bold">Expected in drawer</dt><dd className="text-right text-xl font-bold tabular-nums">{formatRs(expected.data.expected)}</dd>
         </dl>
       )}

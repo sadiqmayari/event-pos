@@ -15,11 +15,16 @@ import { runPrint, type PrintStatus } from '../sales/PaymentDialog'
 import { useSettings } from '../settings/useSettings'
 import { useCurrentEvent } from '../events/useEvents'
 import { ChangePaymentForm } from './ChangePaymentForm'
+import { useReturnsOfSale } from '../returns/useReturns'
+import { returnedItemsText } from '../returns/ReturnsTable'
 import { useSale } from './useSales'
 
-export function SaleDetailDialog({ saleId, onClose }: { saleId: string | null; onClose: () => void }) {
+export function SaleDetailDialog({ saleId, onClose, onCreateReturn, onOpenReturn }: {
+  saleId: string | null; onClose: () => void; onCreateReturn?: (saleId: string) => void; onOpenReturn?: (returnId: string) => void
+}) {
   const { isAdmin } = useAuth()
   const { data: sale, isLoading, error } = useSale(saleId)
+  const { data: returns } = useReturnsOfSale(sale)
   const { data: settings } = useSettings()
   const paper = usePrinterConfig((s) => s.paper)
   const qc = useQueryClient()
@@ -50,11 +55,14 @@ export function SaleDetailDialog({ saleId, onClose }: { saleId: string | null; o
   return (
     <Modal open onClose={close} size="lg" title={sale ? `Invoice #${sale.invoice_no}` : 'Sale'}
       footer={sale && !voiding && !paying ? <>
-        {isAdmin && sale.status === 'completed' && (
+        {isAdmin && sale.status === 'completed' && !sale.returns_count && (
           <Button variant="ghost" className="mr-auto text-rose-600" onClick={() => setVoiding(true)}>Void / refund…</Button>
         )}
         {isAdmin && sale.status === 'completed' && sale.event_id === event?.id && (
           <Button variant="secondary" onClick={() => { setPrint({ state: 'idle' }); setPaying(true) }}>Change payment…</Button>
+        )}
+        {isAdmin && onCreateReturn && sale.status === 'completed' && sale.event_id === event?.id && (
+          <Button variant="secondary" onClick={() => { const id = sale.id; close(); onCreateReturn(id) }}>Create return…</Button>
         )}
         <Button variant="secondary" onClick={close}>Close</Button>
         <Button busy={print.state === 'printing'} onClick={() => void runPrint(sale, true, setPrint)}>Reprint receipt</Button>
@@ -76,6 +84,20 @@ export function SaleDetailDialog({ saleId, onClose }: { saleId: string | null; o
               {sale.adjusted_at && <><dt className="text-slate-500">Changed at desk</dt><dd>{formatDateTime(sale.adjusted_at)} by {sale.adjusted_by_name} (was {formatRs(sale.original_total ?? 0)})</dd></>}
               {sale.device_id && <><dt className="text-slate-500">Device</dt><dd>{sale.device_id}</dd></>}
             </dl>
+            {(sale.returns_count ?? 0) > 0 && (
+              <div className="rounded-xl border-2 border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+                <p className="font-bold">Returned: {formatRs(sale.returned_total ?? 0)}</p>
+                <ul className="mt-1 space-y-1">
+                  {(returns ?? []).map((r) => (
+                    <li key={r.id}>
+                      <button type="button" disabled={!onOpenReturn} className="text-left enabled:underline" onClick={() => { close(); onOpenReturn?.(r.id) }}>
+                        <b>R-{r.return_no}</b> · {returnedItemsText(r)} · {formatRs(r.total)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {sale.status === 'voided' && (
               <div className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">
                 Voided by <b>{sale.voided_by_name}</b> on {sale.voided_at && formatDateTime(sale.voided_at)}<br />

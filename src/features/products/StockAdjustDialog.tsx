@@ -15,7 +15,7 @@ const REASONS: Record<Mode, string[]> = {
   set: ['Stock count', 'Start of day count', 'End of day count', 'Other'],
 }
 const TYPE_TONE: Record<StockMovementType, 'teal' | 'blue' | 'amber' | 'slate' | 'red'> = {
-  initial: 'teal', import: 'blue', adjustment: 'amber', sale: 'slate', void: 'red', closing: 'blue',
+  initial: 'teal', import: 'blue', adjustment: 'amber', sale: 'slate', void: 'red', closing: 'blue', return: 'amber',
 }
 
 export function StockAdjustDialog({ product, onClose }: { product: Product | null; onClose: () => void }) {

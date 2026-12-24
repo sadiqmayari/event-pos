@@ -35,6 +35,7 @@ export async function exportSales(eventId: string, eventName: string, fromKey: s
     item_discounts: s.line_discount_total,
     bill_discount: s.bill_discount_amount,
     total: s.total,
+    returned: s.returned_total ?? 0,
     payment_method: s.payment_method,
     cash: s.cash_amount,
     card: s.card_amount,
@@ -91,7 +92,7 @@ export async function exportStockMovements(eventId: string, eventName: string) {
 
 /** Everything in one JSON file — keep a copy on a USB stick at the end of each day. */
 export async function downloadFullBackup(extra: Record<string, unknown> = {}) {
-  const tables = ['settings', 'events', 'profiles', 'products', 'sales', 'sale_items', 'stock_movements', 'cash_counts', 'cashier_cash_entries'] as const
+  const tables = ['settings', 'events', 'profiles', 'products', 'sales', 'sale_items', 'stock_movements', 'cash_counts', 'cashier_cash_entries', 'sale_returns', 'sale_return_items'] as const
   const backup: Record<string, unknown> = { exported_at: new Date().toISOString(), ...extra }
   for (const t of tables) {
     backup[t] = await fetchAll((a, b) => supabase.from(t).select('*').range(a, b))

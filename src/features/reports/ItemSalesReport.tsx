@@ -134,7 +134,7 @@ export function ItemSalesReport({ days, eventId }: { days: string[]; eventId: st
       </div>
       <p className="text-xs text-slate-500">
         Revenue is after item discounts; whole-bill discounts are not split per item, so this total can be slightly higher than net sales.
-        Voided sales are excluded. “Stock left” is the stock right now.
+        Voided sales are excluded. Customer returns are not taken off here; see “Customer returns”. “Stock left” is the stock right now.
       </p>
     </section>
   )

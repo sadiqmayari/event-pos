@@ -1,11 +1,11 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { Sale } from '../../lib/types'
+import type { Sale, SaleReturn } from '../../lib/types'
 import { getCachedSettings } from '../settings/useSettings'
-import { buildReceipt, type ReceiptDoc } from './receiptModel'
+import { buildReceipt, buildReturnSlip, type ReceiptDoc } from './receiptModel'
 import { receiptToEscPos, widthTestEscPos } from './escpos'
 import { ensureTransport, setTransport, type Connection } from './transports'
-import { sendToStation } from './printStation'
+import { sendReturnToStation, sendToStation } from './printStation'
 
 export type PrintMode = Connection | 'station'
 
@@ -54,9 +54,18 @@ function myName(): string {
 }
 
 export async function printReceipt(sale: Sale, opts: { reprint?: boolean; test?: boolean } = {}): Promise<PrintResult> {
+  if (usePrinterConfig.getState().connection === 'station' && !opts.test) return sendToStation(sale, Boolean(opts.reprint), myName())
+  return printDoc(buildReceipt(sale, getCachedSettings(), opts))
+}
+
+/** Prints the slip of a customer return, here or at the print station. */
+export async function printReturn(r: SaleReturn, opts: { reprint?: boolean } = {}): Promise<PrintResult> {
+  if (usePrinterConfig.getState().connection === 'station') return sendReturnToStation(r, Boolean(opts.reprint), myName())
+  return printDoc(buildReturnSlip(r, getCachedSettings(), opts))
+}
+
+async function printDoc(doc: ReceiptDoc): Promise<PrintResult> {
   const { paper, connection, cols } = usePrinterConfig.getState()
-  if (connection === 'station' && !opts.test) return sendToStation(sale, Boolean(opts.reprint), myName())
-  const doc = buildReceipt(sale, getCachedSettings(), opts)
 
   if (connection === 'usb' || connection === 'bluetooth' || connection === 'serial') {
     try {

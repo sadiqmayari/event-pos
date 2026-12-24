@@ -1,6 +1,6 @@
 import { formatRs } from '../../lib/money'
 import { formatDateTime } from '../../lib/time'
-import { isCashless, isPartCash, type Sale, type Settings } from '../../lib/types'
+import { isCashless, isPartCash, REFUND_LABEL, type Sale, type SaleReturn, type Settings } from '../../lib/types'
 import { getCachedEvent } from '../events/useEvents'
 
 export interface ReceiptRow { label: string; value: string; bold?: boolean; big?: boolean }
@@ -29,6 +29,43 @@ export interface ReceiptDoc {
   banner: string | null // e.g. "*** VOID ***" or "REPRINT"
   /** cashier name printed large in a box at the very bottom */
   servedBy: string
+}
+
+/** Slip for a customer return: which invoice it came from, what came back and the refund. */
+export function buildReturnSlip(r: SaleReturn, settings: Settings, opts: { reprint?: boolean } = {}): ReceiptDoc {
+  const items: (ReceiptItem & { sum: number })[] = []
+  const bundles = new Map<string, ReceiptItem & { sum: number }>()
+  for (const i of r.items) {
+    const state = i.damaged ? 'Damaged' : undefined
+    if (i.bundle_line_id) {
+      const key = `${i.bundle_line_id}${i.damaged}`
+      let b = bundles.get(key)
+      if (!b) {
+        b = { name: `${i.bundle_name ?? 'Bundle'} (bundle)`, detail: `${i.bundle_qty ?? 1} returned`, total: '', discount: state, components: [], sum: 0 }
+        bundles.set(key, b); items.push(b)
+      }
+      b.components!.push(`${i.qty} x ${i.name}`)
+      b.sum += i.amount
+    } else {
+      items.push({ name: i.name, detail: `${i.qty} returned`, total: '', discount: state, sum: i.amount })
+    }
+  }
+  return {
+    logo: settings.logo_data_url,
+    title: r.event_name ?? getCachedEvent()?.name ?? settings.event_name,
+    headerLines: splitLines(settings.receipt_header),
+    invoiceLabel: `Return R-${r.return_no}`,
+    meta: [
+      { label: 'From invoice', value: `#${r.invoice_no}`, bold: true },
+      { label: 'Date', value: formatDateTime(r.created_at) },
+    ],
+    items: items.map(({ sum, ...i }) => ({ ...i, total: formatRs(sum) })),
+    totals: [{ label: 'REFUND', value: formatRs(r.total), bold: true, big: true }],
+    payments: [{ label: `Paid back by ${REFUND_LABEL[r.refund_method].toLowerCase()}${r.refund_ref ? ` (${r.refund_ref})` : ''}`, value: formatRs(r.total) }],
+    footerLines: [`Reason: ${r.reason}`],
+    servedBy: (r.created_by_name ?? '').trim().toUpperCase(),
+    banner: opts.reprint ? 'RETURN - REPRINT' : 'RETURN',
+  }
 }
 
 const splitLines = (s: string) => s.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)

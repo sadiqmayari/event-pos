@@ -42,7 +42,7 @@ export interface Product {
   updated_at: string
 }
 
-export type StockMovementType = 'initial' | 'import' | 'adjustment' | 'sale' | 'void' | 'closing'
+export type StockMovementType = 'initial' | 'import' | 'adjustment' | 'sale' | 'void' | 'closing' | 'return'
 export type ClosingCategory = 'trial' | 'damaged' | 'gift' | 'missing' | 'returned'
 
 export interface StockMovement {
@@ -107,6 +107,41 @@ export interface SaleItem {
   bundle_qty?: number | null
 }
 
+/** How the money goes back on a return. */
+export type RefundMethod = 'cash' | 'bank'
+export const REFUND_LABEL: Record<RefundMethod, string> = { cash: 'Cash', bank: 'Bank transfer' }
+
+export interface SaleReturnItem {
+  id: number
+  sale_item_id: number
+  product_id: string
+  name: string
+  qty: number
+  amount: number
+  damaged: boolean
+  bundle_line_id: string | null
+  bundle_name: string | null
+  /** bundles returned (every item of the bundle carries it) */
+  bundle_qty: number | null
+}
+/** A customer return (R-1 …), linked to the invoice it came from. */
+export interface SaleReturn {
+  id: string
+  event_id: string
+  event_name?: string | null
+  return_no: number
+  sale_id: string
+  invoice_no: number
+  total: number
+  refund_method: RefundMethod
+  refund_ref: string | null
+  reason: string
+  items_count: number
+  created_by_name: string | null
+  created_at: string
+  items: SaleReturnItem[]
+}
+
 export interface BundleItem { product_id: string; qty: number }
 export interface Bundle {
   id: string
@@ -169,5 +204,8 @@ export interface Sale {
   adjusted_by_name?: string | null
   original_total?: number | null
   synced_from_offline: boolean
+  /** migration 023: customer returns made against this invoice */
+  returns_count?: number
+  returned_total?: number
   items?: SaleItem[]
 }

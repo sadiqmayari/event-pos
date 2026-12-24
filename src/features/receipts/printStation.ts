@@ -11,18 +11,19 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import { getDeviceId } from '../../lib/device'
 import { errorMessage } from '../../lib/errors'
-import type { Sale } from '../../lib/types'
+import type { Sale, SaleReturn } from '../../lib/types'
 import { getCachedSettings } from '../settings/useSettings'
 import { fetchSaleWithItems } from '../history/useSales'
+import { fetchReturn } from '../returns/useReturns'
 import { updateItem, useOutbox } from '../offline/outbox'
-import { buildReceipt } from './receiptModel'
+import { buildReceipt, buildReturnSlip } from './receiptModel'
 import { receiptToEscPos } from './escpos'
 import { ensureTransport, setTransport } from './transports'
 import { browserPrint, usePrinterConfig, type PrintResult } from './printer'
 
 export interface PrintStation { id: string; name: string; device_id: string | null; last_seen_at: string; created_at: string }
 export interface PrintJob {
-  id: string; station_id: string; sale_id: string; reprint: boolean
+  id: string; station_id: string; sale_id: string; return_id?: string | null; reprint: boolean
   status: 'queued' | 'printing' | 'printed' | 'failed'; error: string | null
   requested_by_name: string | null; requested_device: string | null; created_at: string; printed_at: string | null
 }
@@ -60,8 +61,19 @@ export async function sendToStation(sale: Sale, reprint: boolean, requesterName:
     return { via: 'station', warning: `Saved offline — the receipt will print at ${where} once the sale syncs.` }
   }
 
+  return queueJob(stationId, where, { sale_id: sale.id, reprint }, requesterName)
+}
+
+/** Sends the slip of a customer return to the print station. */
+export async function sendReturnToStation(r: SaleReturn, reprint: boolean, requesterName: string): Promise<PrintResult> {
+  const { stationId, stationName } = usePrinterConfig.getState()
+  if (!stationId) return { via: 'station', warning: 'No print station chosen. Open Settings → How to print.' }
+  return queueJob(stationId, stationName ?? 'the print station', { sale_id: r.sale_id, return_id: r.id, reprint }, requesterName)
+}
+
+async function queueJob(stationId: string, where: string, what: { sale_id: string; return_id?: string; reprint: boolean }, requesterName: string): Promise<PrintResult> {
   const { data, error } = await supabase.from('print_jobs')
-    .insert({ station_id: stationId, sale_id: sale.id, reprint, requested_by_name: requesterName, requested_device: getDeviceId() })
+    .insert({ station_id: stationId, ...what, requested_by_name: requesterName, requested_device: getDeviceId() })
     .select('id').single()
   if (error) return { via: 'station', warning: `Could not send to ${where}: ${errorMessage(error)}` }
 
@@ -101,9 +113,10 @@ export async function registerStation(name: string): Promise<PrintStation> {
 
 /** Prints one job on THIS device's printer. Direct (USB/Bluetooth/Serial) is strongly recommended. */
 async function printJobLocally(job: PrintJob) {
-  const sale = await fetchSaleWithItems(job.sale_id)
   const { paper, connection, cols } = usePrinterConfig.getState()
-  const doc = buildReceipt(sale, getCachedSettings(), { reprint: job.reprint })
+  const doc = job.return_id
+    ? buildReturnSlip(await fetchReturn(job.return_id), getCachedSettings(), { reprint: job.reprint })
+    : buildReceipt(await fetchSaleWithItems(job.sale_id), getCachedSettings(), { reprint: job.reprint })
   if (connection === 'usb' || connection === 'bluetooth' || connection === 'serial') {
     try {
       const t = await ensureTransport(connection)

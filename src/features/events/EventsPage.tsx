@@ -226,7 +226,7 @@ function PastEventRow({ event }: { event: EventRow }) {
           {event.start_date ? formatDate(event.start_date) : 'no start date'} · {event.days} days · closed {event.closed_at ? formatDateTime(event.closed_at) : ''}{event.closed_by_name ? ` by ${event.closed_by_name}` : ''}
         </div>
       </div>
-      <span className="text-sm tabular-nums">{num(s.invoices)} invoices · <b>{formatRs(num(s.total))}</b></span>
+      <span className="text-sm tabular-nums">{num(s.invoices)} invoices · <b>{formatRs(num(s.total) - num(s.returned_total))}</b>{num(s.returns) > 0 && ` after ${num(s.returns)} return${num(s.returns) === 1 ? '' : 's'}`}</span>
       <Button size="sm" variant="secondary" onClick={() => go('/reports')}>Reports</Button>
       <Button size="sm" variant="ghost" onClick={() => go('/history')}>History</Button>
     </li>

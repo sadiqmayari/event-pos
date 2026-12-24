@@ -82,8 +82,9 @@ export function ClosingStockReport({ eventId, eventName, period }: { eventId: st
         <Button size="sm" variant="secondary" disabled={!rows.length} onClick={printSheet}>Print sheet</Button>
       </div>
       <p className="text-xs text-muted">To print on A4, open the app in normal Chrome (not the direct-print shortcut, which sends everything to the receipt printer) and choose your A4 printer.</p>
+      <p className="text-xs text-muted">Sold is after customer returns. Damaged includes items customers returned damaged. Returned means sent back to your store.</p>
       {q.isLoading ? <Spinner /> : q.error ? <ErrorBox>{errorMessage(q.error)}</ErrorBox> : <>
-        {!counted && (
+        {(!counted || notCounted > 0) && (
           <p className="rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900">
             Closing count not done yet{notCounted ? ` — ${notCounted} units still in stock` : ''}. Do it from Events → Close event.
           </p>
